@@ -1,6 +1,7 @@
 from utils import *
 from functools import partial
 import copy
+from mc_tables import lookup_gaussian_exchange, lookup_uniform_exchange, lookup_posterior_tilt
 
 def primal_may(param, t, filename=False, param_specified = {}):
     
@@ -49,9 +50,88 @@ def primal_may_inner(n, q, stddev, w, m_, t, param_specified):
     
     print("----------------------")
 
+    attach_model_estimates(best, n=n, q=q, stddev=stddev, w=w, m_=m_, t=t)
+
     prettyprint(best)
 
     return best
+
+def many_witness_success(pair_count, single_pair_success):
+    single_pair_success = min(max(single_pair_success, 0.0), 1.0)
+    if pair_count <= 0 or single_pair_success <= 0.0:
+        return 0.0
+    if single_pair_success >= 1.0:
+        return 1.0
+    return 1.0 - exp(pair_count * log(1.0 - single_pair_success))
+
+def attach_model_estimates(best, n, q, stddev, w, m_, t):
+    guess = best.get('guess_details', {})
+    guess['log_p_suc_original_model'] = guess.get('log_p_suc', None)
+    guess['log_p_suc_many_witness_model'] = None
+    guess['log_p_suc_posterior_tilted_model'] = None
+
+    if t != 2 or guess.get('cost', np.inf) == np.inf:
+        return
+    if len(guess.get('w', [])) < 3 or len(guess.get('r', [])) < 2 or len(guess.get('ell', [])) < 2:
+        return
+
+    d = best['lat']['d']
+    m = best['lat']['m']
+    beta = best['lat']['beta']
+    GSnorm = GSA(q, m, n + 1 - d, beta)
+
+    w0, w1, w2 = guess['w'][0], guess['w'][1], guess['w'][2]
+    r0, r1 = guess['r'][0], guess['r'][1]
+    ell0, ell1 = guess['ell'][0], guess['ell'][1]
+    R_lsh_2 = int(guess['R_lsh'][2])
+
+    R1 = ambiguity(d, w0, w1)
+    R2 = ambiguity(d, w1, w2)
+    level1_pair_count = max(1, R1 // 2)
+
+    p_adm_1 = 1.0
+    for i in range(r0 - r1):
+        p_adm_1 *= prob_admissible_gaussian(GSnorm[-r0 + i], stddev)
+
+    p_adm_2 = 1.0
+    for i in range(r1):
+        p_adm_2 *= prob_admissible_uniform(GSnorm[-r1 + i], ell1)
+
+    top_level_full_size = num_ternary_secret(d, w2)
+    top_level_size = 2 ** guess['log_S'][2]
+    top_pair_inclusion = 0.0
+    if top_level_size >= 2 and top_level_full_size >= 2:
+        top_pair_inclusion = (top_level_size / top_level_full_size) * ((top_level_size - 1) / (top_level_full_size - 1))
+
+    p_ex_1 = lookup_gaussian_exchange(r1)
+    p_hash_1 = lookup_gaussian_exchange(r0)
+    p_sp_2 = 0.95
+    p_hash_2 = lookup_uniform_exchange(r1)
+    p_suc_original = p_ex_1 * p_adm_1 * p_hash_1 * ((p_sp_2 * p_adm_2 * p_hash_2) ** 2)
+
+    p_hash_single_mean_2 = (3.0 / 4.0) ** r1
+    p_hash_2 = many_witness_success(R_lsh_2, p_hash_single_mean_2)
+    mean_p_lv_2to1 = many_witness_success(R2, top_pair_inclusion * p_adm_2 * p_hash_2)
+    tilted_p_lv_2to1 = min(1.0, mean_p_lv_2to1 * lookup_posterior_tilt(r1))
+
+    p_rep_mean_1 = 1.0
+    for j in range(1, r1 + 1):
+        cur_len = min(GSnorm[-j], 2 * ell1)
+        cur_mod = GSnorm[-j]
+        p_rep_mean_1 *= (cur_len / cur_mod) * prob_admissible_gaussian(cur_len, stddev)
+
+    p_suc_many = many_witness_success(
+        level1_pair_count,
+        p_rep_mean_1 * p_adm_1 * p_hash_1 * (mean_p_lv_2to1 ** 2)
+    )
+    p_suc_posterior = many_witness_success(
+        level1_pair_count,
+        p_rep_mean_1 * p_adm_1 * p_hash_1 * mean_p_lv_2to1 * tilted_p_lv_2to1
+    )
+
+    guess['log_p_suc_original_model'] = round(Log2(p_suc_original), 2)
+    guess['log_p_suc_many_witness_model'] = round(Log2(p_suc_many), 2)
+    guess['log_p_suc_posterior_tilted_model'] = round(Log2(p_suc_posterior), 2)
 
 def cost_d(d, n, q, stddev, w, m_, t, param_specified):
 
@@ -291,26 +371,37 @@ def meet_LWE_cost(cur_lv, GSnorm, d,
         running_stat['log_fullS'].append(Log2(num_ternary_secret(d, w_next)))
         running_stat['log_S'].append(Log2(S))
 
-        p_sp = 1.0; p_ncf = 1.0
-        if cur_lv < t-1:
-            if cur_lv == 0:
-                if cur_r >= 800:
-                    continue
-                p_sp = p_jensen_hardcode_gauss[next_r // 100]
-                p_ncf = p_jensen_hardcode_gauss[cur_r // 100]
-                for i in range(cur_r - next_r):
-                    p_ncf *= prob_admissible_gaussian(GSnorm[-cur_r+i], e)
-            else:
-                if cur_r >= 220:
-                    continue
-                p_sp = p_jensen_hardcode_unif[next_r // 20]
-                p_ncf = p_jensen_hardcode_unif[cur_r // 20]
-                for i in range(cur_r - next_r):
-                    p_ncf *= prob_admissible_uniform(GSnorm[-cur_r+i], e)     
-        else:
-            p_sp = 0.95                    
+        p_sp = 1.0
+        p_hash = 1.0
+        p_adm = 1.0
+
+        if t == 1:
+            p_sp = 0.95
             for i in range(cur_r):
-                p_ncf *= prob_admissible_gaussian(GSnorm[i], e)
+                p_adm *= prob_admissible_gaussian(GSnorm[i], e)
+        elif cur_lv == 0:
+            if cur_r >= 800:
+                continue
+            p_sp = p_jensen_hardcode_gauss[next_r // 100]
+            p_hash = p_jensen_hardcode_gauss[cur_r // 100]
+            for i in range(cur_r - next_r):
+                p_adm *= prob_admissible_gaussian(GSnorm[-cur_r + i], e)
+        elif cur_lv == t - 1:
+            if cur_r >= 220:
+                continue
+            p_sp = 0.95
+            p_hash = p_jensen_hardcode_unif[cur_r // 20]
+            for i in range(cur_r):
+                p_adm *= prob_admissible_uniform(GSnorm[i], e)
+        else:
+            if cur_r >= 220:
+                continue
+            p_sp = p_jensen_hardcode_unif[next_r // 20]
+            p_hash = p_jensen_hardcode_unif[cur_r // 20]
+            for i in range(cur_r - next_r):
+                p_adm *= prob_admissible_uniform(GSnorm[-cur_r + i], e)
+
+        p_ncf = p_hash * p_adm
 
 
         running_stat['log_R'].append(Log2(R))

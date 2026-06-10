@@ -60,10 +60,18 @@ def prettyprint(dic, filename = False):
     # guess = dic['guess_details'][-1]
     print('Guess details:')
     for keyy in ['cost', 'log_p_suc']:
-        print('   - \'', keyy, '\': ', guess[keyy], sep = '', end='\n')
-    for keyy in guess:
-        if keyy not in ['lsh_stats', 'cost', 'log_p_suc', 'top_reach_fail'] and len(guess[keyy]) != 0:
+        if keyy in guess:
             print('   - \'', keyy, '\': ', guess[keyy], sep = '', end='\n')
+    for keyy in guess:
+        if keyy in ['lsh_stats', 'cost', 'log_p_suc', 'top_reach_fail']:
+            continue
+        value = guess[keyy]
+        if value is None:
+            continue
+        if hasattr(value, '__len__') and not isinstance(value, (str, bytes, dict)):
+            if len(value) == 0:
+                continue
+        print('   - \'', keyy, '\': ', value, sep = '', end='\n')
     if 'top_reach_fail' in guess:
         print('   - \'top_reach_fail\': ', guess['top_reach_fail'], sep = '', end='\n')
     

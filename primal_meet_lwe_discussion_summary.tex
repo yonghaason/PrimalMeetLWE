@@ -1,0 +1,516 @@
+\documentclass[11pt]{article}
+
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{kotex}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{xurl}
+\usepackage{enumitem}
+\usepackage{tcolorbox}
+\urlstyle{same}
+
+\definecolor{boxgray}{RGB}{247,247,247}
+\definecolor{deepblue}{RGB}{20,70,130}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=deepblue,
+  urlcolor=deepblue,
+  citecolor=deepblue
+}
+
+\setlist[itemize]{leftmargin=1.5em}
+\setlist[enumerate]{leftmargin=1.5em}
+
+\newtcolorbox{summarybox}{
+  colback=boxgray,
+  colframe=black!15,
+  boxrule=0.5pt,
+  arc=2pt,
+  left=7pt,
+  right=7pt,
+  top=7pt,
+  bottom=7pt
+}
+
+\newcommand{\Rone}{R_1}
+\newcommand{\Rtwo}{R_2}
+\newcommand{\prep}{p_{\mathrm{rep}}}
+\newcommand{\padm}{p_{\mathrm{adm}}}
+\newcommand{\pncf}{p_{\mathrm{ncf}}}
+\newcommand{\phash}{p_{\mathrm{hash}}}
+\newcommand{\Psuc}{p_{\mathrm{suc}}}
+\newcommand{\Ntop}{N_{\mathrm{top}}}
+\newcommand{\Xtop}{X_{\mathrm{top}}}
+
+\title{\textbf{PrimalMeetLWE 성공확률 모델링 논의 요약}}
+\author{}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{summarybox}
+\noindent
+이 문서는 \texttt{experiments/exec/meet\_lwe\_matrix.cpp}에서 관찰된
+이론 성공확률과 실제 성공확률 사이의 gap을 설명하기 위해 진행한 논의를 정리한다.
+핵심 문제는 작은 modulus \(q\)에서 Original, Compressed, Many 모델이 실제
+성공확률을 크게 설명하지 못한다는 점이며, 우리는 이 gap이 bottom stage의
+local factor보다 top stage 이후 target-specific level-1 witness class의
+존재성에 더 가깝다는 가설을 세우고 검증을 시도했다.
+\end{summarybox}
+
+\section{문제 제기}
+
+관심 코드는 \texttt{meet\_lwe\_matrix.cpp}의 \(t=2\) 실험이다.
+현재 비교 대상은 다음 네 가지로 정리하였다.
+
+\begin{itemize}
+  \item Original: 논문식 Jensen table이 아니라 runtime Monte Carlo surrogate를 쓰는 single-witness 근사.
+  \item Compressed: bottom symmetry를 반영한 class-level mean model.
+  \item Many: residual-dependent quantity를 샘플링한 뒤 바깥에서 평균내는 모델.
+  \item Real: 실제 attack 반복 실험에서 얻은 empirical success probability.
+\end{itemize}
+
+고정 파라미터는
+\[
+  m=30,\quad d=30,\quad h=10,\quad w^{(1)}=6,\quad w^{(2)}=3,\quad C=2
+\]
+였고, \(q\)를 변화시키며 q-scan을 수행하였다.
+관찰된 핵심 현상은 다음과 같다.
+
+\begin{itemize}
+  \item 작은 \(q\)에서는 Real이 Original/Compressed/Many보다 훨씬 크다.
+  \item 큰 \(q\)에서는 Many와 Compressed가 Real에 상당히 가까워진다.
+  \item \(q\)가 작아질수록 level-1 projection dimension \(r_1\)이 커진다.
+\end{itemize}
+
+\section{기본 object 정리}
+
+최종 target secret을 \(s\)라고 하자.
+level-1 witness pair는
+\[
+  s = s_1 - s_2,\qquad \mathrm{HW}(s_1)=\mathrm{HW}(s_2)=w^{(1)}
+\]
+를 만족하는 pair \((s_1,s_2)\)이다.
+이때
+\[
+  (s_1,s_2) \sim (-s_2,-s_1)
+\]
+이므로, 실제로는 대칭류
+\[
+  [(s_1,s_2)] = \{(s_1,s_2),(-s_2,-s_1)\}
+\]
+를 하나의 target-specific level-1 witness class로 본다.
+
+top stage가 끝난 뒤 level-1 survivor set을 \(S_{\mathrm{top}}\)이라 하면,
+우리가 관찰한 값은
+\[
+  \Ntop
+  =
+  \#\Bigl\{
+    [(s_1,s_2)]:
+    s_1,s_2\in S_{\mathrm{top}},\ s_1-s_2=s
+  \Bigr\}.
+\]
+즉 \(\Ntop\)은 target \(s\)에 대해 bottom stage로 내려갈 수 있는
+level-1 witness class가 top stage 이후 몇 개 남았는지를 세는 값이다.
+
+\section{현재 이론 모델}
+
+\subsection{확률 기호의 의미}
+
+먼저 문서와 코드에서 쓰는 확률 기호를 정리한다. 여기서 level 1은
+bottom stage, level 2는 top stage를 뜻한다.
+
+\begin{description}[leftmargin=2.8em,style=nextline]
+  \item[\(\prep^{(1)}\)]
+  고정된 level-1 representation pair가 target residual 조건을 만족하여
+  level-1 child 후보가 될 확률이다. 코드에서는 projection dimension \(r_1\)의
+  각 좌표에 대해
+  \[
+    \frac{\min(q_j,2\ell_1)}{q_j}
+    \cdot
+    \Pr[e_j \text{ is admissible in that interval}]
+  \]
+  을 곱한 평균값으로 계산된다. residual-dependent Many 모델에서는
+  \(\prep^{(1)}(e)\)처럼 error \(e\)에 의존하는 값으로 샘플링한다.
+
+  \item[\(\prep^{(2)}\)]
+  고정된 top-level rep-pair의 두 원소가 실제 top list \(S_2\)에 포함될 확률이다.
+  현재 top list는 전체 weight-\(w^{(2)}\) ternary set \(W_2\)에서 sampling되므로,
+  대략
+  \[
+    \prep^{(2)} \approx \left(\frac{|S_2|}{|W_2|}\right)^2
+  \]
+  로 볼 수 있다. 코드에서는 without-replacement 보정까지 넣어
+  \[
+    \frac{|S_2|}{|W_2|}
+    \cdot
+    \frac{|S_2|-1}{|W_2|-1}
+  \]
+  를 사용한다.
+
+  \item[\(\padm^{(1)}\)]
+  level 1에서 projected-out coordinate들이 admissibility box 안에 들어갈 확률이다.
+  즉 bottom NCF 이전에, 남겨야 하는 coordinate 조건을 통과하는 확률이다.
+
+  \item[\(\padm^{(2)}\)]
+  top stage에서 level-2 pair가 level-1 residual box 조건을 만족할 확률이다.
+  코드에서는 uniform residual model을 사용해 coordinate-wise admissibility 확률을 곱한다.
+
+  \item[\(\phash^{(1)}\)]
+  level 1 LSH-NCF가 admissible pair를 같은 hash bucket에서 만나게 하는 repeated-hash
+  성공확률이다. 코드의 출력값 \(p_{\mathrm{hash}}\)는 single hash 확률이 아니라
+  \[
+    \mathbb{E}\left[1-(1-p_{\mathrm{hash,single}})^{R_{\mathrm{lsh}}}\right]
+  \]
+  형태의 repeated-hash 평균이다.
+
+  \item[\(\phash^{(2)}\)]
+  top stage에서 같은 의미의 repeated-hash 성공확률이다. level 2에서는 residual을
+  uniform model로 샘플링해 계산한다.
+
+  \item[\(\pncf^{(i)}\)]
+  level \(i\)에서 NCF가 성공하는 전체 local factor를 뜻한다.
+  논의에서는 보통 admissibility와 hash part를 분리해서
+  \[
+    \pncf^{(i)} \approx \padm^{(i)}\phash^{(i)}
+  \]
+  처럼 사용했다. 다만 코드와 수식에서는 \(\padm\)과 \(\phash\)를 명시적으로 따로 곱하는
+  경우가 많다.
+
+  \item[\(p_{\mathrm{ex,gauss}}^{(1)}\)]
+  Original 모델에서 쓰는 Gaussian exchange-score surrogate이다.
+  이는 \(\prep^{(1)}\)와 같은 representation probability가 아니라,
+  Gaussian residual \(e\)에 대해
+  \[
+    \mathbb{E}
+    \left[
+      1-(1-p(e))^{R_{\mathrm{ex}}}
+    \right]
+  \]
+  꼴로 측정한 exchange-style success score이다. 코드에서는
+  \path{estimate_exchange_score_gaussian(r[1], ell[1], stddev, ...)}
+  로 계산한다.
+
+  \item[\(p_{\mathrm{hash,gauss}}^{(1)}\)]
+  Original 모델의 bottom hash surrogate이다. 이름에 hash가 들어가지만,
+  현재 구현에서는 실제 calibrated \(p_{\mathrm{hash}}^{(1)}\)가 아니라
+  Gaussian exchange-score surrogate를 사용한다. 코드에서는
+  \path{estimate_exchange_score_gaussian(r[0], ell[0], stddev, ...)}
+  로 계산한다.
+
+  \item[\(p_{\mathrm{hash,unif}}^{(2)}\)]
+  Original 모델의 top hash surrogate이다. top residual을 uniform distribution으로 보고
+  exchange-style score를 계산한 값이다. 코드에서는
+  \path{estimate_exchange_score_uniform(...)}으로 계산한다.
+
+  \item[\(p_{\mathrm{sp}}\)]
+  split survival 또는 many-witness split score이다. 고정된 single-pair probability
+  \(p\)에 대해 여러 representation pair 중 하나라도 살아남는 사건을
+  \[
+    1-(1-p)^R
+  \]
+  로 올린 값을 평균낸 것이다. 코드 출력의 \(p_{\mathrm{sp}}\)는 level-1 split에서
+  측정한 many-witness survival 평균이다.
+
+  \item[\(q_2(s^\ast)\)]
+  고정된 level-1 원소 \(s^\ast\)가 top stage 이후 survivor로 복구될 확률이다.
+  개념적으로는
+  \[
+    q_2(s^\ast)=\Pr[\Xtop(s^\ast)>0].
+  \]
+
+  \item[\(\Xtop(s^\ast)\)]
+  고정된 level-1 원소 \(s^\ast\)에 대해,
+  top stage의 level-2 near-collision으로 \(s^\ast\)가 복구되는 횟수이다.
+  즉 \(s_a-s_b=s^\ast\)를 만족하는 top-level rep-pair들이 list inclusion,
+  admissibility, LSH-NCF를 통과해 실제로 \(s^\ast\)를 출력한 count이다.
+
+  \item[\(\Ntop\)]
+  최종 target \(s\)에 대해 top stage 이후 살아남은 target-specific level-1 witness
+  class의 개수이다. 이는 단일 child \(s^\ast\)의 top multiplicity인
+  \(\Xtop(s^\ast)\)와는 다른 object이다.
+\end{description}
+
+\subsection{Original}
+
+현재 C++의 Original은 논문에 하드코딩된 Jensen table을 직접 쓰는 것이 아니라,
+runtime Monte Carlo surrogate를 쓰는 single-witness 식이다.
+\[
+\Psuc^{\mathrm{orig}}
+\approx
+p_{\mathrm{ex,gauss}}^{(1)}
+\cdot \padm^{(1)}
+\cdot p_{\mathrm{hash,gauss}}^{(1)}
+\cdot
+\Bigl(
+  (1-e^{-3})\cdot \padm^{(2)}\cdot p_{\mathrm{hash,unif}}^{(2)}
+\Bigr)^2.
+\]
+따라서 Original은 \(\prep\)-기반 many-witness 모델이 아니라,
+exchange-score 기반 single-witness lower-style approximation이다.
+
+\subsection{Compressed}
+
+Compressed는 scalar mean을 먼저 넣는 모델이다.
+top child 하나가 살아남을 평균적인 확률을
+\[
+  P_{\mathrm{top}}^{\mathrm{comp}}
+  =
+  1-
+  \left(
+    1-\prep^{(2)}\padm^{(2)}\pncf^{(2)}
+  \right)^{\Rtwo}
+\]
+처럼 보고,
+\[
+  \theta_{\mathrm{comp}}
+  =
+  \prep^{(1)}\padm^{(1)}
+  \left[
+    1-
+    \left(
+      1-\pncf^{(1)}(P_{\mathrm{top}}^{\mathrm{comp}})^2
+    \right)^2
+  \right]
+\]
+로 class success를 구성한 뒤,
+\[
+  \Psuc^{\mathrm{comp}}
+  =
+  1-
+  (1-\theta_{\mathrm{comp}})^{\Rone/2}
+\]
+로 최종 성공확률을 계산한다.
+
+\subsection{Many}
+
+Many는 scalar representative를 먼저 넣지 않고,
+residual-dependent quantity를 샘플링해서 성공확률을 먼저 계산한 뒤 평균한다.
+개념적으로는
+\[
+q_2(s^\ast)
+ =
+ 1-
+ \left(
+  1-\prep^{(2)}\padm^{(2)}\pncf^{(2)}(s^\ast)
+ \right)^{\Rtwo}
+\]
+를 쓰고,
+\[
+\theta_{\mathrm{many}}(e,s_1,s_2)
+ =
+\prep^{(1)}(e)\padm^{(1)}
+\left[
+1-
+\left(
+1-\pncf^{(1)}(e)q_2(s_1)q_2(s_2)
+\right)^2
+\right].
+\]
+그 다음
+\[
+\Psuc^{\mathrm{many}}
+ =
+\mathbb{E}
+\left[
+  1-
+  (1-\theta_{\mathrm{many}}(e,s_1,s_2))^{\Rone/2}
+\right].
+\]
+
+\section{q-scan 관찰}
+
+새로 정리한 코드로 q-scan을 다시 수행했고,
+\path{experiments/results/q_scan_m30_d30_h10_w1_6_w2_3.csv}에 저장하였다.
+주요 결과는 다음과 같다.
+
+\begin{center}
+\begin{tabular}{rrrrr}
+\toprule
+\(q\) & Original & Compressed & Many & Real \\
+\midrule
+10 & 0.0017 & 0.0022 & 0.0006 & 0.1100 \\
+13 & 0.0114 & 0.0861 & 0.0209 & 0.4500 \\
+16 & 0.0294 & 0.4821 & 0.1852 & 0.7800 \\
+22 & 0.0888 & 0.8818 & 0.7623 & 0.9200 \\
+28 & 0.1503 & 0.9139 & 0.8562 & 0.9600 \\
+34 & 0.2140 & 0.9888 & 0.9712 & 0.9900 \\
+40 & 0.2461 & 0.8754 & 0.8386 & 0.8600 \\
+45 & 0.2997 & 0.9995 & 0.9976 & 1.0000 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+특히 top-stage target witness class count에 대해 다음이 관찰되었다.
+
+\begin{center}
+\begin{tabular}{rrrr}
+\toprule
+\(q\) & \(r_1\) & \(\mathbb{E}[\Ntop]\) & \(\Pr[\Ntop>0]\) \\
+\midrule
+10 & 14 & 0.19 & 0.17 \\
+13 & 11 & 0.75 & 0.51 \\
+16 & 9  & 1.86 & 0.84 \\
+22 & 7  & 3.12 & 0.93 \\
+28 & 6  & 3.19 & 0.96 \\
+34 & 5  & 5.40 & 0.99 \\
+40 & 5  & 2.40 & 0.88 \\
+45 & 4  & 8.33 & 1.00 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+또한 이번 scan에서는 \(\Pr[\mathrm{success}\mid \Ntop=0]\)가 전 구간에서 0으로
+관찰되었고, \(\Pr[\mathrm{success}\mid \Ntop>0]\)는 작은 \(q\)에서는 1보다
+작지만 \(q\)가 커질수록 1에 가까워졌다. 따라서
+\[
+  \Pr[\mathrm{success}]
+  =
+  \Pr[\mathrm{success}\mid \Ntop>0]\Pr[\Ntop>0]
+  +
+  \Pr[\mathrm{success}\mid \Ntop=0]\Pr[\Ntop=0]
+\]
+라는 분해에서, 특히 중간 이상의 \(q\)에서는
+\[
+  \Pr[\mathrm{success}] \approx \Pr[\Ntop>0]
+\]
+로 볼 수 있는 구간이 나타난다.
+
+\section{세운 가설}
+
+처음 가설은 다음과 같았다.
+
+\begin{summarybox}
+\noindent
+작은 \(q\)에서 gap의 주원인은 bottom local factor가 아니라,
+\(r_1\)이 커지면서 top stage 이후 target-specific level-1 witness class가
+존재하느냐가 성공을 좌우하기 때문일 수 있다.
+\end{summarybox}
+
+이는 단순히 \(\padm^{(2)}\)나 \(\pncf^{(2)}\)가 작아진다는 관찰보다 더 구조적인 설명을
+목표로 한다. 즉 평균적인 per-class success probability를 조정하는 문제라기보다,
+target에 연결되는 witness class가 top stage 이후 0개인지 1개 이상인지가 중요한
+rare existence event로 보자는 관점이다.
+
+\section[검증 시도]{\(\Xtop(s^\ast)\) 검증 시도}
+
+이후 사용자는 다음과 같은 자연스러운 모델을 제안했다.
+특정 level-1 원소 \(s^\ast\)에 대해, top stage에서 \(s^\ast\)를 복구하는 top-level
+rep-pair의 개수를
+\[
+  \Xtop(s^\ast)
+\]
+라고 하자. 그러면
+\[
+  \Xtop(s^\ast)
+  \sim
+  \mathrm{Bin}
+  \left(
+    \Rtwo,\;
+    \prep^{(2)}\padm^{(2)}\pncf^{(2)}
+  \right)
+\]
+처럼 볼 수 있지 않느냐는 질문이 제기되었다.
+
+이때 \(\Xtop(s^\ast)\)는 최종 target witness인지 여부와 상관없이,
+고정된 level-1 원소 \(s^\ast\)가 level-2 list의 near-collision을 통해
+복구되는 횟수이다.
+
+\subsection{첫 계측과 재검증}
+
+처음에는 target witness pair에서 나온 child들을 추적하여 \(\Xtop(s^\ast)\)를 측정했다.
+다만 empirical \(\Xtop\)가 naive binomial model보다 지나치게 작게 나와,
+계측 자체가 올바른지 의심하였다. 이후 다음 consistency check를 추가했다.
+
+\begin{itemize}
+  \item 추적 중인 child \(s^\ast\)가 실제 top output set \(S_{\mathrm{top}}\)에 들어있는지.
+  \item \(s^\ast\in S_{\mathrm{top}}\)인데도 tracked pair count가 0인지.
+\end{itemize}
+
+재검증 결과, \(\Xtop(s^\ast)>0\)와 \(s^\ast\in S_{\mathrm{top}}\)은 일관되게 맞물렸고,
+\(s^\ast\in S_{\mathrm{top}}\)인데 pair count가 0인 경우는 관찰되지 않았다.
+따라서 현재 구현된 \(\Xtop\) 계측은 적어도 output membership과는 일관적이다.
+
+\subsection{관찰된 mismatch}
+
+예를 들어 \(q=45\), 20회 반복 실험에서는 다음과 같은 값이 나왔다.
+
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+Quantity & Value \\
+\midrule
+Empirical \(\mathbb{E}[\Xtop]\) & 0.00625 \\
+Empirical \(\Pr[\Xtop>0]\) & 0.0046875 \\
+Empirical survivor fraction & 0.0046875 \\
+Naive binomial mean & 2.10655 \\
+Naive binomial positive fraction & 0.892035 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+즉 현재 계측 대상인 target-conditioned random child에 대해서는,
+평균 \(\prep^{(2)}\padm^{(2)}\pncf^{(2)}\)를 그대로 넣은 binomial model이
+top survival을 크게 과대평가하는 것으로 보였다.
+
+\section{중요한 해석상의 주의}
+
+여기서 중요한 점은 다음과 같다.
+
+\begin{itemize}
+  \item 위 empirical \(\Xtop\)는 arbitrary level-1 원소 전체에서 uniform하게 뽑은
+  \(s^\ast\)에 대한 것이 아니다.
+  \item 각 run의 final target \(s\)를 만족하는 level-1 witness pair \((s_1,s_2)\)를
+  랜덤하게 샘플링하고, 그 child \(s_1,s_2\)에 대해 측정한 값이다.
+  \item 따라서 이 값은 ``random target-conditioned child''에 대한 \(\Xtop\)이다.
+\end{itemize}
+
+사용자는 또한 \([Ms^\ast]_{r_1}\)의 크기나 위치가 \(\Xtop(s^\ast)\)에 큰 영향을 줄 수
+있다고 지적했다. 이는 매우 중요한 지점이다. naive binomial model은
+\[
+  \prep^{(2)}\padm^{(2)}\pncf^{(2)}
+\]
+를 평균 scalar로 사용하므로, \([Ms^\ast]_{r_1}\)에 따른 residual dependence를
+반영하지 않는다. 따라서 현재 mismatch는 단순히 binomial 구조가 틀렸다는 뜻이라기보다,
+binomial의 parameter \(x\)를 어떤 조건부 분포에서 평가해야 하는지가 핵심일 수 있다.
+
+\section{현재까지의 결론}
+
+현재 논의는 다음 정도로 정리된다.
+
+\begin{enumerate}
+  \item 작은 \(q\)에서 Real과 이론 모델 사이의 gap은 확실히 존재한다.
+  \item top-stage target witness class existence \(\Pr[\Ntop>0]\)는 Real과 강하게 연관되어 보인다.
+  \item 그러나 ``\(\Ntop>0\)이면 항상 성공''이라는 명제는 \(q\)-independent한 법칙이 아니라,
+  이번 실험 범위에서 보인 경험적 경향이다.
+  \item \(\Xtop(s^\ast)\sim \mathrm{Bin}(\Rtwo,x)\)라는 모델은 개념적으로 자연스럽지만,
+  \(x\)를 단순 평균 \(\prep^{(2)}\padm^{(2)}\pncf^{(2)}\)로 두면 target-conditioned child에
+  대해 크게 맞지 않는다.
+  \item 다음 단계는 \([Ms^\ast]_{r_1}\) 또는 residual-dependent parameter를 조건부로 넣어
+  \(\Xtop(s^\ast)\)를 다시 모델링하는 것이다.
+\end{enumerate}
+
+\section{다음 실험 방향}
+
+다음으로 해볼 만한 실험은 다음과 같다.
+
+\begin{itemize}
+  \item \(\Xtop(s^\ast)\)를 q-scan CSV에 전 구간 기록한다.
+  \item \(\Xtop(s^\ast)\)의 histogram을 저장하여 binomial shape와 직접 비교한다.
+  \item target-conditioned child와 unconditional random level-1 child를 분리해서 측정한다.
+  \item 각 \(s^\ast\)에 대해 \([Ms^\ast]_{r_1}\)의 norm 또는 coordinate-wise residual score를 함께 기록한다.
+  \item \(x(s^\ast)\)를 scalar mean이 아니라 residual-dependent quantity로 두고
+  \[
+    \Xtop(s^\ast)\mid s^\ast
+    \sim
+    \mathrm{Bin}(\Rtwo,x(s^\ast))
+  \]
+  형태가 맞는지 검증한다.
+\end{itemize}
+
+\end{document}

@@ -4,8 +4,417 @@
 #include <iomanip>
 #include <random>
 #include <chrono>
+#include <algorithm>
+#include <functional>
+#include <thread>
 
 using namespace std;
+
+namespace {
+
+double clamp_prob(double x)
+{
+  return max(0.0, min(1.0, x));
+}
+
+double many_witness_success(uint64_t pair_count, double single_pair_success)
+{
+  single_pair_success = clamp_prob(single_pair_success);
+  if (pair_count == 0 || single_pair_success == 0.0) return 0.0;
+  if (single_pair_success == 1.0) return 1.0;
+  return 1.0 - exp((double) pair_count * log1p(-single_pair_success));
+}
+
+secret subtract_secret(const secret& a, const secret& b)
+{
+  secret c(a.size());
+  for (size_t i = 0; i < a.size(); i++) {
+    c[i] = a[i] - b[i];
+  }
+  return c;
+}
+
+secret negate_secret(const secret& a)
+{
+  secret c(a.size());
+  for (size_t i = 0; i < a.size(); i++) {
+    c[i] = -a[i];
+  }
+  return c;
+}
+
+pair<secret, secret> canonical_target_class_pair(
+  const secret& left,
+  const secret& right)
+{
+  pair<secret, secret> direct{left, right};
+  pair<secret, secret> symmetric{negate_secret(right), negate_secret(left)};
+  return min(direct, symmetric);
+}
+
+uint64_t count_target_level1_classes(
+  const set<secret>& survivors,
+  const secret& target)
+{
+  set<pair<secret, secret>> classes;
+  for (const auto& left: survivors)
+  {
+    secret right = subtract_secret(left, target);
+    if (survivors.find(right) == survivors.end()) continue;
+    classes.insert(canonical_target_class_pair(left, right));
+  }
+  return classes.size();
+}
+
+bool build_target_level1_pair(
+  const secret& target,
+  uint32_t child_weight,
+  secret& child_1,
+  secret& child_2)
+{
+  struct Choice {
+    int64_t a;
+    int64_t b;
+  };
+
+  int d = target.size();
+  vector<vector<vector<bool>>> seen(
+    d + 1, vector<vector<bool>>(child_weight + 1, vector<bool>(child_weight + 1, false)));
+  vector<vector<vector<bool>>> memo(
+    d + 1, vector<vector<bool>>(child_weight + 1, vector<bool>(child_weight + 1, false)));
+  vector<vector<vector<Choice>>> choice(
+    d + 1, vector<vector<Choice>>(child_weight + 1, vector<Choice>(child_weight + 1, {0, 0})));
+
+  function<bool(int, int, int)> dfs = [&](int idx, int rem1, int rem2) -> bool {
+    if (rem1 < 0 || rem2 < 0) return false;
+    if (idx == d) return rem1 == 0 && rem2 == 0;
+    if (seen[idx][rem1][rem2]) return memo[idx][rem1][rem2];
+    seen[idx][rem1][rem2] = true;
+
+    vector<Choice> options;
+    if (target[idx] == 1) {
+      options = {{1, 0}, {0, -1}};
+    }
+    else if (target[idx] == -1) {
+      options = {{-1, 0}, {0, 1}};
+    }
+    else {
+      options = {{0, 0}, {1, 1}, {-1, -1}};
+    }
+
+    for (const auto& opt: options)
+    {
+      int next_rem1 = rem1 - (opt.a != 0);
+      int next_rem2 = rem2 - (opt.b != 0);
+      if (dfs(idx + 1, next_rem1, next_rem2)) {
+        memo[idx][rem1][rem2] = true;
+        choice[idx][rem1][rem2] = opt;
+        return true;
+      }
+    }
+    memo[idx][rem1][rem2] = false;
+    return false;
+  };
+
+  if (!dfs(0, child_weight, child_weight)) return false;
+
+  child_1.assign(d, 0);
+  child_2.assign(d, 0);
+  int rem1 = child_weight;
+  int rem2 = child_weight;
+  for (int idx = 0; idx < d; idx++)
+  {
+    Choice opt = choice[idx][rem1][rem2];
+    child_1[idx] = opt.a;
+    child_2[idx] = opt.b;
+    rem1 -= (opt.a != 0);
+    rem2 -= (opt.b != 0);
+  }
+  return true;
+}
+
+bool sample_target_level1_pair(
+  const secret& target,
+  uint32_t child_weight,
+  mt19937_64& gen,
+  secret& child_1,
+  secret& child_2)
+{
+  struct Choice {
+    int64_t a;
+    int64_t b;
+  };
+
+  int d = target.size();
+  vector<vector<vector<bool>>> seen(
+    d + 1, vector<vector<bool>>(child_weight + 1, vector<bool>(child_weight + 1, false)));
+  vector<vector<vector<uint64_t>>> ways(
+    d + 1, vector<vector<uint64_t>>(child_weight + 1, vector<uint64_t>(child_weight + 1, 0)));
+
+  function<uint64_t(int, int, int)> count_ways = [&](int idx, int rem1, int rem2) -> uint64_t {
+    if (rem1 < 0 || rem2 < 0) return 0;
+    if (idx == d) return (rem1 == 0 && rem2 == 0) ? 1 : 0;
+    if (seen[idx][rem1][rem2]) return ways[idx][rem1][rem2];
+    seen[idx][rem1][rem2] = true;
+
+    uint64_t total = 0;
+    if (target[idx] == 1) {
+      total += count_ways(idx + 1, rem1 - 1, rem2);
+      total += count_ways(idx + 1, rem1, rem2 - 1);
+    }
+    else if (target[idx] == -1) {
+      total += count_ways(idx + 1, rem1 - 1, rem2);
+      total += count_ways(idx + 1, rem1, rem2 - 1);
+    }
+    else {
+      total += count_ways(idx + 1, rem1, rem2);
+      total += count_ways(idx + 1, rem1 - 1, rem2 - 1);
+      total += count_ways(idx + 1, rem1 - 1, rem2 - 1);
+    }
+    ways[idx][rem1][rem2] = total;
+    return total;
+  };
+
+  if (count_ways(0, child_weight, child_weight) == 0) return false;
+
+  child_1.assign(d, 0);
+  child_2.assign(d, 0);
+  int rem1 = child_weight;
+  int rem2 = child_weight;
+  for (int idx = 0; idx < d; idx++)
+  {
+    vector<Choice> options;
+    if (target[idx] == 1) {
+      options = {{1, 0}, {0, -1}};
+    }
+    else if (target[idx] == -1) {
+      options = {{-1, 0}, {0, 1}};
+    }
+    else {
+      options = {{0, 0}, {1, 1}, {-1, -1}};
+    }
+
+    vector<uint64_t> option_counts;
+    uint64_t total = 0;
+    for (const auto& opt: options)
+    {
+      int next_rem1 = rem1 - (opt.a != 0);
+      int next_rem2 = rem2 - (opt.b != 0);
+      uint64_t cnt = count_ways(idx + 1, next_rem1, next_rem2);
+      option_counts.push_back(cnt);
+      total += cnt;
+    }
+    uniform_int_distribution<uint64_t> dist(0, total - 1);
+    uint64_t pick = dist(gen);
+    size_t chosen = 0;
+    while (pick >= option_counts[chosen]) {
+      pick -= option_counts[chosen];
+      chosen++;
+    }
+
+    child_1[idx] = options[chosen].a;
+    child_2[idx] = options[chosen].b;
+    rem1 -= (options[chosen].a != 0);
+    rem2 -= (options[chosen].b != 0);
+  }
+  return true;
+}
+
+double top_level_survivor_quality(
+  const vector<double>& residual,
+  const vector<double>& p_hash_block_lengths_2,
+  uint64_t R_lsh_2,
+  uint64_t R2,
+  double p_sp_2_scale)
+{
+  double p_hash_single_2 = prob_admissible_fixed(
+    residual, p_hash_block_lengths_2, residual.size());
+  double p_hash_2 = many_witness_success(R_lsh_2, p_hash_single_2);
+  return many_witness_success(R2, clamp_prob(p_sp_2_scale * p_hash_2));
+}
+
+double estimate_p_suc_many_t2(
+  uint64_t level1_pair_count,
+  int r0,
+  int r1,
+  const vector<double>& split_coord_lengths,
+  const vector<double>& split_coord_moduli,
+  double stddev,
+  double p_adm_1,
+  const vector<double>& p_hash_block_lengths_1,
+  uint64_t R_lsh_1,
+  double top_box_ell,
+  const vector<double>& p_hash_block_lengths_2,
+  uint64_t R_lsh_2,
+  uint64_t top_pair_count,
+  double p_sp_2_scale,
+  uint32_t samples,
+  uint64_t rng_seed)
+{
+  if (samples == 0 || r0 == 0 || r1 == 0) return 0.0;
+
+  mt19937 gen(rng_seed);
+  normal_distribution<double> gaussian_noise(0, stddev);
+  uniform_real_distribution<double> top_unif_noise(-top_box_ell, top_box_ell);
+
+  double acc = 0.0;
+  for (uint32_t sample = 0; sample < samples; sample++)
+  {
+    vector<double> bottom_residual(r0);
+    for (int i = 0; i < r0; i++) {
+      bottom_residual[i] = gaussian_noise(gen);
+    }
+
+    double p_rep = 1.0;
+    int split_offset = r0 - r1;
+    for (int i = 0; i < r1; i++) {
+      double error = bottom_residual[split_offset + i];
+      p_rep *= max(0.0, split_coord_lengths[i] - abs(error)) / split_coord_moduli[i];
+    }
+
+    double p_hash_single_1 = prob_admissible_fixed(
+      bottom_residual, p_hash_block_lengths_1, p_hash_block_lengths_1.size());
+    double p_ncf_1 = many_witness_success(R_lsh_1, p_hash_single_1);
+
+    vector<double> top_child_1(r1);
+    vector<double> top_child_2(r1);
+    for (int i = 0; i < r1; i++) {
+      top_child_1[i] = top_unif_noise(gen);
+      top_child_2[i] = top_unif_noise(gen);
+    }
+    double q2_left = top_level_survivor_quality(
+      top_child_1, p_hash_block_lengths_2, R_lsh_2, top_pair_count, p_sp_2_scale);
+    double q2_right = top_level_survivor_quality(
+      top_child_2, p_hash_block_lengths_2, R_lsh_2, top_pair_count, p_sp_2_scale);
+
+    double theta = clamp_prob(
+      p_rep * p_adm_1 * many_witness_success(2, p_ncf_1 * q2_left * q2_right));
+    acc += many_witness_success(level1_pair_count, theta);
+  }
+  return acc / samples;
+}
+
+double estimate_exchange_score_gaussian(
+  int dim, double ell, double stddev, uint32_t samples, uint64_t rng_seed)
+{
+  if (dim <= 0) return 1.0;
+
+  double mean_prob = 1.0;
+  for (int i = 0; i < dim; i++) {
+    mean_prob *= prob_admissible_gaussian(stddev, 2 * ell);
+  }
+  uint64_t repetitions = max<uint64_t>(1, (uint64_t) ceil(1.0 / mean_prob));
+
+  mt19937 gen(rng_seed);
+  normal_distribution<double> gaussian_noise(0, stddev);
+
+  double acc = 0.0;
+  for (uint32_t sample = 0; sample < samples; sample++)
+  {
+    vector<double> error(dim);
+    for (int i = 0; i < dim; i++) {
+      error[i] = gaussian_noise(gen);
+    }
+    double p = prob_admissible_fixed(error, 2 * ell, dim);
+    acc += many_witness_success(repetitions, p);
+  }
+  return acc / samples;
+}
+
+double estimate_exchange_score_uniform(
+  int dim, double parent_ell, double child_ell, uint32_t samples, uint64_t rng_seed)
+{
+  if (dim <= 0) return 1.0;
+
+  double mean_prob = 1.0;
+  for (int i = 0; i < dim; i++) {
+    mean_prob *= prob_admissible_uniform(parent_ell, 2 * child_ell);
+  }
+  uint64_t repetitions = max<uint64_t>(1, (uint64_t) ceil(1.0 / mean_prob));
+
+  mt19937 gen(rng_seed);
+  uniform_real_distribution<double> unif_noise(-parent_ell, parent_ell);
+
+  double acc = 0.0;
+  for (uint32_t sample = 0; sample < samples; sample++)
+  {
+    vector<double> error(dim);
+    for (int i = 0; i < dim; i++) {
+      error[i] = unif_noise(gen);
+    }
+    double p = prob_admissible_fixed(error, 2 * child_ell, dim);
+    acc += many_witness_success(repetitions, p);
+  }
+  return acc / samples;
+}
+
+vector<vector<double>> sample_residuals(
+  uint32_t samples, int dim, bool is_gaussian, double dist_param, uint64_t rng_seed)
+{
+  vector<vector<double>> residuals(samples, vector<double>(dim));
+  if (samples == 0 || dim == 0) return residuals;
+
+  mt19937 gen(rng_seed);
+  normal_distribution<double> gaussian_noise(0, dist_param);
+  uniform_real_distribution<double> unif_noise(-dist_param, dist_param);
+
+  for (uint32_t sample = 0; sample < samples; sample++) {
+    for (int i = 0; i < dim; i++) {
+      residuals[sample][i] = is_gaussian ? gaussian_noise(gen) : unif_noise(gen);
+    }
+  }
+  return residuals;
+}
+
+double average_many_witness_score_from_products(
+  const vector<double>& single_pair_probs, uint64_t pair_count)
+{
+  if (single_pair_probs.empty()) return 0.0;
+  double acc = 0.0;
+  for (double p: single_pair_probs) {
+    acc += many_witness_success(pair_count, p);
+  }
+  return acc / single_pair_probs.size();
+}
+
+vector<double> sample_p_hash_probs(
+  const vector<double>& block_lengths,
+  bool is_gaussian,
+  double dist_param,
+  uint32_t samples,
+  uint64_t rng_seed)
+{
+  if (samples == 0) return {};
+
+  mt19937 gen(rng_seed);
+  normal_distribution<double> gaussian_noise(0, dist_param);
+  uniform_real_distribution<double> unif_noise(-dist_param, dist_param);
+
+  vector<double> probs(samples, 1.0);
+  for (uint32_t sample = 0; sample < samples; sample++)
+  {
+    double p = 1.0;
+    for (double block_length: block_lengths)
+    {
+      double error = is_gaussian ? gaussian_noise(gen) : unif_noise(gen);
+      p *= max(0.0, 1.0 - abs(error) / block_length);
+    }
+    probs[sample] = clamp_prob(p);
+  }
+  return probs;
+}
+
+double average_p_hash_score(const vector<double>& probs, uint64_t repetitions)
+{
+  if (probs.empty()) return 0.0;
+  double acc = 0.0;
+  for (double p: probs) {
+    acc += many_witness_success(repetitions, p);
+  }
+  return acc / probs.size();
+}
+
+} // namespace
 
 int main(int argc, char* argv[])
 { 
@@ -23,8 +432,20 @@ int main(int argc, char* argv[])
   
   parser.add<uint32_t>("w1", '\0', "lv 1 weight", false, -1);
   parser.add<uint32_t>("w2", '\0', "lv 2 weight", false, -1);
+  parser.add<int>("r1-override", '\0', "override level-1 projection dimension", false, -1);
+  parser.add<int>("R1-lsh-override", '\0', "override level-1 LSH repetition", false, -1);
+  parser.add<int>("R2-lsh-override", '\0', "override level-2 LSH repetition", false, -1);
 
   parser.add<uint64_t>("repeat", '\0', "# of experiments", false, 1);
+  parser.add<uint32_t>("theory-samples", '\0', "# of Monte Carlo samples for many-witness theory", false, 20000);
+  parser.add<uint32_t>("lsh-samples", '\0', "# of Monte Carlo samples for calibrating R_lsh", false, 4000);
+  parser.add<uint32_t>("split-samples", '\0', "# of Monte Carlo samples for calibrating r[i]", false, 4000);
+  parser.add<string>("ncf-backend", '\0', "NCF backend: ram or file", false, "ram");
+  parser.add<string>("ncf-spill-dir", '\0', "spill directory for file-based NCF", false, "./.ncf_spill");
+  parser.add<uint64_t>("seed", '\0', "seed for reproducible attack randomness", false, 0);
+  parser.add<uint32_t>("threads", '\0', "number of worker threads for NCF repetitions", false, 1);
+  parser.add<uint32_t>("repeat-threads", '\0', "number of worker threads across repeated attack runs", false, 1);
+  parser.add("theory-only", '\0', "skip empirical attack and print theory estimates only");
 
   parser.parse_check(argc, argv);
 
@@ -39,8 +460,32 @@ int main(int argc, char* argv[])
   auto t = parser.get<uint32_t>("t");
   auto C = parser.get<uint32_t>("C");
   auto rhf = parser.get<double>("rhf");
+  int r1_override = parser.get<int>("r1-override");
+  int R1_lsh_override = parser.get<int>("R1-lsh-override");
+  int R2_lsh_override = parser.get<int>("R2-lsh-override");
   
   auto repeat = parser.get<uint64_t>("repeat");
+  auto theory_samples = parser.get<uint32_t>("theory-samples");
+  auto lsh_samples = parser.get<uint32_t>("lsh-samples");
+  auto split_samples = parser.get<uint32_t>("split-samples");
+  auto ncf_backend = parser.get<string>("ncf-backend");
+  auto ncf_spill_dir = parser.get<string>("ncf-spill-dir");
+  bool has_seed = parser.exist("seed");
+  uint64_t seed = parser.get<uint64_t>("seed");
+  uint32_t threads = parser.get<uint32_t>("threads");
+  uint32_t repeat_threads = parser.get<uint32_t>("repeat-threads");
+  bool theory_only = parser.exist("theory-only");
+
+  if (ncf_backend != "ram" && ncf_backend != "file") {
+    throw invalid_argument("ncf-backend should be either 'ram' or 'file'");
+  }
+
+  random_device rd;
+  mt19937_64 theory_seed_gen(has_seed ? (seed ^ 0x5448454F52594D43ULL) : rd());
+  auto next_theory_seed = [&]() {
+    uniform_int_distribution<uint64_t> dist;
+    return dist(theory_seed_gen);
+  };
 
   vector<double> q(m);
   for (int i = 0; i < m; i++) {
@@ -90,41 +535,78 @@ int main(int argc, char* argv[])
 
   vector<int> r(t+1);
   vector<double> p_rep(t+1);
+  vector<double> p_sp(t+1);
   vector<double> vol_ratio(t+1);
   r[0] = m;
+  double split_target_mass = 2.0 * (double) C;
   for (size_t i = 1; i <= t; i++)
   {
     r[i] = 0;
     p_rep[i] = 1;
     if (i == t) continue;
-    
-    double cur_prob = 1;
-    vol_ratio[i] = 1;
-    while (true)
+
+    vector<double> coord_lengths(r[i-1]);
+    vector<double> coord_moduli(r[i-1]);
+    for (int dim = 1; dim <= r[i-1]; dim++)
     {
-      double cur_len = min(q[m-r[i]-1], 2*ell[i]);
-      double cur_ratio = cur_len / q[m-r[i]-1];
-      if (i == 1)
-        cur_prob = cur_ratio * prob_admissible_gaussian(stddev, cur_len);
-      else
-        cur_prob = cur_ratio * prob_admissible_uniform(ell[i-1], cur_len);
-      if (R[i] * p_rep[i] * cur_prob > 2*C) 
-      {
-        p_rep[i] *= cur_prob;
-        vol_ratio[i] *= cur_ratio;
-        r[i] += 1;
-      }
-      else break;
-      if (r[i] == r[i-1]) break;
+      coord_lengths[dim - 1] = min(q[m - dim], 2 * ell[i]);
+      coord_moduli[dim - 1] = q[m - dim];
     }
-    if (r[i] == 0) 
+
+    uint64_t pair_count = R[i];
+    vol_ratio[i] = 1;
+    if (i == 1 && r1_override > 0) {
+      r[i] = r1_override;
+      p_rep[i] = 1;
+      vol_ratio[i] = 1;
+      for (int dim = 1; dim <= r[i]; dim++)
+      {
+        double cur_ratio = coord_lengths[dim - 1] / coord_moduli[dim - 1];
+        p_rep[i] *= cur_ratio;
+        p_rep[i] *= prob_admissible_gaussian(stddev, coord_lengths[dim - 1]);
+        vol_ratio[i] *= cur_ratio;
+      }
+    }
+    else {
+      for (int dim = 1; dim <= r[i-1]; dim++)
+      {
+        double cur_ratio = coord_lengths[dim - 1] / coord_moduli[dim - 1];
+        double next_p_rep = p_rep[i] * cur_ratio;
+        if (i == 1)
+          next_p_rep *= prob_admissible_gaussian(stddev, coord_lengths[dim - 1]);
+        else
+          next_p_rep *= prob_admissible_uniform(ell[i-1], coord_lengths[dim - 1]);
+
+        if ((double) pair_count * next_p_rep >= split_target_mass) {
+          r[i] = dim;
+          p_rep[i] = next_p_rep;
+          vol_ratio[i] *= cur_ratio;
+        }
+        else {
+          break;
+        }
+      }
+    }
+    if (r[i] == 0)
       throw invalid_argument("Cannot set projection dimension r" + to_string(i));
+
+    bool is_gaussian_level = (i == 1);
+    double dist_param = is_gaussian_level ? stddev : ell[i-1];
+    auto residual_samples = sample_residuals(split_samples, r[i], is_gaussian_level, dist_param, next_theory_seed());
+    vector<double> chosen_single_pair_probs(residual_samples.size(), 1.0);
+    for (size_t sample = 0; sample < residual_samples.size(); sample++) {
+      for (int dim = 1; dim <= r[i]; dim++) {
+        chosen_single_pair_probs[sample] *= max(0.0, coord_lengths[dim - 1] - abs(residual_samples[sample][dim - 1])) / coord_moduli[dim - 1];
+      }
+    }
+    p_sp[i] = average_many_witness_score_from_products(chosen_single_pair_probs, pair_count);
   }
 
   vector<uint64_t> R_lsh(t+1);
-  vector<double> p_nc(t+1);
-  vector<double> p_lsh(t+1);
-  vector<double> p_col(t+1);
+  vector<double> p_adm(t+1);
+  vector<double> p_hash(t+1);
+  vector<double> p_hash_single_mean(t+1);
+  vector<vector<double>> hash_block_lengths(t+1);
   for (int i = t; i >= 1; i--)
   {  
     domain dom(r[i-1]);
@@ -133,14 +615,13 @@ int main(int argc, char* argv[])
     for (int k = r[i-1] - r[i]; k < r[i-1]; k++) 
       {dom[k] = ell[i];}
 
-    p_nc[i] = 1;
+    p_adm[i] = 1;
     for (int k = 0; k < r[i-1] - r[i]; k++)
     {
-      if (i == 1) p_nc[i] *= prob_admissible_gaussian(stddev, q[m - r[i-1] + k]);
-      else p_nc[i] *= prob_admissible_uniform(ell[i-1], q[m - r[i-1] + k]);
+      if (i == 1) p_adm[i] *= prob_admissible_gaussian(stddev, q[m - r[i-1] + k]);
+      else p_adm[i] *= prob_admissible_uniform(ell[i-1], q[m - r[i-1] + k]);
     }
-    p_lsh[i] = 1;
-    p_col[i] = 1;
+    p_hash_single_mean[i] = 1;
 
     vector<int> n_tmp(r[i-1]);
     vector<double> b_tmp(r[i-1]);
@@ -149,13 +630,21 @@ int main(int argc, char* argv[])
       b_tmp[k] = (double) dom[k] / n_tmp[k];
       if (n_tmp[k] > 1) 
       {
-        if (i != 1) {p_lsh[i] *= prob_admissible_uniform(ell[i-1], b_tmp[k]);}
-        else {p_lsh[i] *= prob_admissible_gaussian(stddev, b_tmp[k]);}
+        if (i != 1) {p_hash_single_mean[i] *= prob_admissible_uniform(ell[i-1], b_tmp[k]);}
+        else {p_hash_single_mean[i] *= prob_admissible_gaussian(stddev, b_tmp[k]);}
       }
-      p_col[i] *= 1.0 / n_tmp[k];
     }
 
-    R_lsh[i] = ceil(C/p_lsh[i]);
+    uint64_t chosen_R_lsh = max<uint64_t>(1, (uint64_t) ceil(C / p_hash_single_mean[i]));
+    if (i == 1 && R1_lsh_override > 0) chosen_R_lsh = (uint64_t) R1_lsh_override;
+    if (i == 2 && R2_lsh_override > 0) chosen_R_lsh = (uint64_t) R2_lsh_override;
+    bool is_gaussian_level = (i == 1);
+    double dist_param = is_gaussian_level ? stddev : ell[i-1];
+    auto p_hash_samples = sample_p_hash_probs(
+      b_tmp, is_gaussian_level, dist_param, lsh_samples, next_theory_seed());
+    R_lsh[i] = chosen_R_lsh;
+    p_hash[i] = average_p_hash_score(p_hash_samples, R_lsh[i]);
+    hash_block_lengths[i] = b_tmp;
   }
 
   vector<double> expected_list_size(t+1);
@@ -176,56 +665,112 @@ int main(int argc, char* argv[])
   
   top_level_size = sqrt(3) * (double) top_level_full_size / sqrt(R[t]);
   expected_list_size[t] = top_level_size;      
+  double top_pair_inclusion = 0.0;
+  if (top_level_size >= 2 && top_level_full_size >= 2) {
+    top_pair_inclusion = ((double) top_level_size / top_level_full_size)
+      * ((double) (top_level_size - 1) / (top_level_full_size - 1));
+  }
   
   
-  std::cout << "---------- Parms ----------" << endl;
-  std::cout << "Gram-Schmidt norm = " << q[0] << " -> " << q[m-1] << " (assume GSA with rhf =" << rhf << ")" << endl;
-  std::cout << "      " 
-    << setw(6) << "w," << setw(6) << "r," << setw(6) << "ell," << setw(7) << "b_lsh," << setw(8) << "R_lsh,"  
-    << setw(11) << "C/p_lsh," << setw(11) << "p_nc," << setw(11) << "C/p_rep," << setw(10) << "R," << setw(9) << "size" << endl;
+  std::cout << "---------- Calibrated Parameters ----------" << endl;
+  std::cout << "Gram-Schmidt norm = " << q[0] << " -> " << q[m-1]
+            << " (assume GSA with rhf =" << rhf << ")" << endl;
+  std::cout << "      "
+    << setw(6) << "w," << setw(6) << "r," << setw(6) << "ell," << setw(7) << "b_lsh," << setw(8) << "R_lsh,"
+    << setw(11) << "p_hash," << setw(11) << "p_adm," << setw(11) << "p_sp," << setw(10) << "R," << setw(9) << "size" << endl;
   std::cout << "lv 0: " 
     << setw(5) << w[0] << "," << setw(5) << r[0] << "," << setw(5) << ell[0] << "," << setw(7) << "-," << setw(7) << R_lsh[1] << ","
-    << setw(11) << "," << setw(10) << p_nc[1] << "," << setw(11) << "-," << setw(9) << R[1] << ", " << setw(8) << "-" << endl;
+    << setw(10) << p_hash[1] << "," << setw(10) << p_adm[1] << "," << setw(11) << "-," << setw(9) << R[1] << ", " << setw(8) << "-" << endl;
   for (size_t i = 1; i < t; i++) {
     std::cout << "lv " << i << ": " 
     << setw(5) << w[i] << "," << setw(5) <<  r[i] << "," << setw(5) << ell[i] << "," << setw(6) <<  b[i] << "," << setw(7) << R_lsh[i+1] << "," 
-    << setw(10) << C/p_lsh[i] << "," << setw(10) << p_nc[i+1] << "," << setw(10) << C / p_rep[i] << "," << setw(9) << R[i+1] << "," << setw(9) << expected_list_size[i] << endl;
+    << setw(10) << p_hash[i+1] << "," << setw(10) << p_adm[i+1] << "," << setw(10) << p_sp[i] << "," << setw(9) << R[i+1] << "," << setw(9) << expected_list_size[i] << endl;
   }
   
   std::cout << "lv " << t << ": " 
   << setw(5) << w[t] << "," << setw(6) << "-," << setw(6) <<  "-," << setw(6) << b[t] << ",      -,"
-  << setw(10) << C/p_lsh[t] << "," << setw(11) << "-," << setw(11) << "-," << "        -," << setw(9) << expected_list_size[t] << endl;  
+  << setw(10) << p_hash[t] << "," << setw(11) << "-," << setw(11) << "-," << "        -," << setw(9) << expected_list_size[t] << endl;
   std::cout << endl;
-  
   /**
-   * p_sp[0] = Over the last r[1] dimension, norm bound ell[1], Gaussian_stddev
-   * p_sp[i] = Over the last r[i+1] dimension, norm bound ell[i+1],  Unif[-ell[i], ell[i]]
-   * p_sp[t-1] = (1 - e^-3)**2^{t-1}
-   * 
-   * p_ncf[0] = Over the last r[0](=m) dimension, lsh block-size b_lsh[1], Gaussian_stddev
-   * p_ncf[i] = Over the last r[i] dimension, norm bound ell[i+1], Unif[-ell[i], ell[i]]
-   * 
-   * p_nc[0] = From 0 to r[0] - r[1] dimension, admissible for box length q[i], Gaussian error
-   * p_nc[i] = From r[i-1] - r[i] to r[i-1] - r[i+1] dimension, admissible for box length q[i], Unif[-ell[i], ell[i]] error
-   * 
-   * p_suc = Prod_{i = 0 to t-1} (p_sp[i] * p_ncf[i] * p_nc[i])^{2^i} 
+   * Original (single-witness) lower-style model in the notation:
+   *
+   * p_meet >= p_ex^(1) * p_adm^(1) * p_hash^(1)
+   *           * (p_sp^(2) * p_adm^(2) * p_hash^(2))^2   for t = 2.
+   *
+   * Here we keep the same frame in C++:
+   * - p_ex^(1)    : Gaussian exchange-style surrogate over r[1]
+   * - p_hash^(1)  : Gaussian exchange-style surrogate over r[0]
+   * - p_adm^(1)   : already stored in p_adm[1]
+   * - p_sp^(2)    : (1 - e^-3) surrogate
+   * - p_hash^(2)  : Uniform exchange-style surrogate over r[1]
+   * - p_adm^(2)   : already stored in p_adm[2]
+   *
+   * For t > 2, the same pattern is multiplied level-by-level.
   */
-  vector<double> p_r_gauss{0.864, 0.857, 0.854, 0.849, 0.845, 0.842, 0.836, 0.833, 0.830, 0.826, 
-  0.822, 0.819, 0.814, 0.812, 0.809, 0.806, 0.802, 0.799, 0.796, 0.792, 0.790};
-  vector<double> p_r_unif{0.815, 0.774, 0.742, 0.706, 0.675, 0.643, 0.617, 0.592, 0.57, 0.549,
-  0.529, 0.509, 0.490, 0.472, 0.455, 0.437, 0.424, 0.409, 0.396, 0.382, 0.369};
+  double p_ex_1_lower = estimate_exchange_score_gaussian(r[1], ell[1], stddev, theory_samples, next_theory_seed());
+  double p_hash_1_lower = estimate_exchange_score_gaussian(r[0], ell[0], stddev, theory_samples, next_theory_seed());
 
-  double p_suc_theory = p_r_gauss[r[1]/5] * p_r_gauss[r[0]/5] * p_nc[1];
+  double p_suc_original = p_ex_1_lower * p_hash_1_lower * p_adm[1];
 
-  // cout << "p_suc_theory: " << p_r_gauss[r[1]/5] << " * " << p_r_gauss[r[0]/5] << " * " << p_nc[1] << endl;
   for (int i = 1; i < t; i++)
   {
-    // cout << " * (" << pow(1 - exp(-3), 2) << " * " << p_r_unif[r[i+1]/5] << " * " << p_nc[i+1] << ")^" << (1 << i) << endl;
-    p_suc_theory *= pow((1 - exp(-3)) * p_r_unif[r[i+1]/5] * p_nc[i+1], (1 << i));
+    double p_hash_ip1_lower = estimate_exchange_score_uniform(r[i+1], ell[i], ell[i+1], theory_samples, next_theory_seed());
+    p_suc_original *= pow((1 - exp(-3)) * p_hash_ip1_lower * p_adm[i+1], (1 << i));
   }
 
-  cout << "* Success probability lower bound (by theoretic analysis): " << p_suc_theory << endl;
+  double p_suc_compressed = 0.0;
+  double p_suc_many = 0.0;
+
+  cout << "---------- p_suc Estimates ----------" << endl;
+  if (t == 2)
+  {
+    vector<double> split_coord_lengths;
+    vector<double> split_coord_moduli;
+    for (int j = 1; j <= r[1]; j++)
+    {
+      split_coord_lengths.push_back(min(q[m - j], 2 * ell[1]));
+      split_coord_moduli.push_back(q[m - j]);
+    }
+
+    uint64_t top_pair_count = R[2];
+    uint64_t level1_pair_count = R[1] / 2;
+
+    // Top level pair success for a fixed rep pair:
+    // both children are sampled into L2, the pair is admissible, and LSH-NCF finds it.
+    double p_sp_2_scale = top_pair_inclusion * p_adm[2];
+
+    vector<double> p_hash_block_lengths_2(r[1]);
+    for (int j = 0; j < r[1]; j++) {
+      p_hash_block_lengths_2[j] = b[2];
+    }
+
+    double p_rep_1_mean = p_rep[1];
+    double compressed_p_lv_2to1 = many_witness_success(
+      top_pair_count, clamp_prob(top_pair_inclusion * p_adm[2] * p_hash[2]));
+    p_suc_compressed = many_witness_success(
+      level1_pair_count,
+      clamp_prob(p_rep_1_mean * p_adm[1] * many_witness_success(
+        2, p_hash[1] * compressed_p_lv_2to1 * compressed_p_lv_2to1)));
+    p_suc_many = estimate_p_suc_many_t2(
+      level1_pair_count,
+      r[0], r[1],
+      split_coord_lengths, split_coord_moduli,
+      stddev, p_adm[1],
+      hash_block_lengths[1], R_lsh[1],
+      ell[1], p_hash_block_lengths_2, R_lsh[2],
+      top_pair_count, p_sp_2_scale,
+      theory_samples, next_theory_seed());
+    cout << "* p_suc by original (single-witness) model: "
+         << p_suc_original << endl;
+    cout << "* p_suc by compressed many-witness model: "
+         << p_suc_compressed << endl;
+    cout << "* p_suc by many-witness model: "
+         << p_suc_many << endl;
+  }
   cout << endl;   
+  if (theory_only) {
+    return 0;
+  }
   
   //////////////////////////////////////////////////////
 
@@ -233,87 +778,251 @@ int main(int argc, char* argv[])
   int unwanted_count = 0;
   vector<double> list_sizes(t+1);
   vector<double> collision_numbers(t+1);
-
-  std::cout << "------ Attack Procedure Overview ------ " << endl;
-  for (int i = t; i >= 1; i--)
-  {
-    std::cout << "Level " << i << endl;
-    if (i == t)
-    {
-      std::cout << "- Step 1. Construct L" << i << " ⊂ {s, [Ms]_{B, " << r[i-1] << "}: HW(s) = " << w[i] << "} of size " << top_level_size << " (full size = " << top_level_full_size << ")" << endl;;
-    }
-    else 
-    {
-      std::cout << "- Step 2. Recover S" << i-1 << " = {s: HW(s) = " << w[i-1] 
-      << " and [Ms]_{B, " << r[i-1] << "} in [" << -ell[i-1] << ", " << ell[i-1] 
-      << "]^" << r[i-1] << "} (NCF with block-length " << b[i] << ")" << endl;  
-    }
-  }
-  cout << endl;
-
-  string prefix = to_string(d) + "_" + to_string(h) + "_" + to_string(w[1]) + "_" + to_string(w[2]);
+  double top_target_class_count_sum = 0.0;
+  uint64_t top_target_class_positive_runs = 0;
+  uint64_t top_target_class_positive_successes = 0;
+  uint64_t top_target_class_zero_successes = 0;
+  double tracked_top_child_count_sum = 0.0;
+  uint64_t tracked_top_child_positive_count = 0;
+  uint64_t tracked_top_child_sample_count = 0;
+  uint64_t tracked_top_child_survivor_count = 0;
+  uint64_t tracked_top_child_survivor_with_zero_pairs = 0;
   
   auto start = chrono::steady_clock::now();
+  mt19937_64 master_gen(has_seed ? seed : rd());
+  uniform_int_distribution<uint64_t> seed_dist;
 
-  ///////////////////////////////////////////////////////////////////////////////////////// Original (RAM)
-
-  for (size_t iter = 0; iter < repeat; iter++) 
+  struct IterSeeds {
+    uint64_t instance_seed;
+    uint64_t top_level_seed;
+    vector<uint64_t> ncf_seeds;
+  };
+  vector<IterSeeds> iter_seeds(repeat);
+  for (size_t iter = 0; iter < repeat; iter++)
   {
-    std::cout << "... Runnning " << iter + 1 << "-th, until now " 
-      << success_count << " successes" << '\r' << std::flush;
-    
+    iter_seeds[iter].instance_seed = seed_dist(master_gen);
+    iter_seeds[iter].top_level_seed = seed_dist(master_gen);
+    iter_seeds[iter].ncf_seeds.resize(t+1);
+    for (size_t i = 1; i <= t; i++) {
+      iter_seeds[iter].ncf_seeds[i] = seed_dist(master_gen);
+    }
+  }
+
+  struct LocalStats {
+    int success_count = 0;
+    int unwanted_count = 0;
+    vector<double> list_sizes;
+    vector<double> collision_numbers;
+    double top_target_class_count_sum = 0.0;
+    uint64_t top_target_class_positive_runs = 0;
+    uint64_t top_target_class_positive_successes = 0;
+    uint64_t top_target_class_zero_successes = 0;
+    double tracked_top_child_count_sum = 0.0;
+    uint64_t tracked_top_child_positive_count = 0;
+    uint64_t tracked_top_child_sample_count = 0;
+    uint64_t tracked_top_child_survivor_count = 0;
+    uint64_t tracked_top_child_survivor_with_zero_pairs = 0;
+    LocalStats(size_t levels) : list_sizes(levels, 0.0), collision_numbers(levels, 0.0) {}
+  };
+
+  auto run_attack_iteration = [&](size_t iter, LocalStats& stats)
+  {
+    constexpr size_t tracked_target_pair_samples = 16;
+
     matrix M; matrix B; secret s; vector<double> e;
     gen_noisy_instance(
-      m, d, h, stddev, q, 
-      M, B, s, e);
+      m, d, h, stddev, q,
+      M, B, s, e, iter_seeds[iter].instance_seed);
     auto Mtrans = transpose(M);
 
-    set<secret> candidate_S;
-
-    set<secret> basic_secret = enumerate_secrets(w[t], w[t]);
-      vector<secret> basic_secret_vec(basic_secret.begin(), basic_secret.end());
-      random_device rd;
-      mt19937 gen(rd());
-      uniform_int_distribution<int64_t> randindex(0, basic_secret_vec.size() - 1);
-
-      while (candidate_S.size() < top_level_size) 
-      {
-        auto index = randindex(gen);
-        secret tmp(basic_secret_vec[index]);
-        tmp.resize(d);
-        shuffle(tmp.begin(), tmp.end(), gen);
-        candidate_S.insert(tmp);
-      }
-  
-    for (int i = t; i >= 1; i--) 
+    mt19937_64 tracked_pair_gen(iter_seeds[iter].instance_seed ^ 0x545241434B504149ULL);
+    vector<secret> tracked_children;
+    set<secret> tracked_top_outputs;
+    for (size_t sample = 0; sample < tracked_target_pair_samples; sample++)
     {
-      list L;
-
-      for (auto s_cand: candidate_S)
-      {
-      auto Ms = babaiNP(matmul(Mtrans, s_cand), B, r[i-1]);
-      L.push_back(make_pair(s_cand, Ms));
+      secret tracked_child_1;
+      secret tracked_child_2;
+      if (!sample_target_level1_pair(s, w[1], tracked_pair_gen, tracked_child_1, tracked_child_2)) {
+        continue;
       }
+      tracked_children.push_back(tracked_child_1);
+      tracked_children.push_back(tracked_child_2);
+      tracked_top_outputs.insert(tracked_child_1);
+      tracked_top_outputs.insert(tracked_child_2);
+    }
+    tracked_pair_map tracked_top_pairs;
 
-      list_sizes[i] += L.size();
-      
-      domain dom(r[i-1]);
-      for (int k = 0; k < r[i-1] - r[i]; k++) 
-        {dom[k] = q[m - r[i-1] + k];}
-      for (int k = r[i-1] - r[i]; k < r[i-1]; k++) 
-        {dom[k] = ell[i];}
-          
-      size_t collision_nums = 0;
-      candidate_S = NCF_lsh(dom, L, ell[i-1], w[i-1], b[i], R_lsh[i], collision_nums);
-      collision_numbers[i] += collision_nums;
+    set<secret> candidate_S;
+    set<secret> top_level_survivors;
+    set<secret> basic_secret = enumerate_secrets(w[t], w[t]);
+    vector<secret> basic_secret_vec(basic_secret.begin(), basic_secret.end());
+    mt19937 gen(iter_seeds[iter].top_level_seed);
+    uniform_int_distribution<int64_t> randindex(0, basic_secret_vec.size() - 1);
+
+    while (candidate_S.size() < top_level_size)
+    {
+      auto index = randindex(gen);
+      secret tmp(basic_secret_vec[index]);
+      tmp.resize(d);
+      shuffle(tmp.begin(), tmp.end(), gen);
+      candidate_S.insert(tmp);
     }
 
-    if (candidate_S.size() != 0)
+    for (int i = t; i >= 1; i--)
     {
-      if (find(candidate_S.begin(), candidate_S.end(), s) != candidate_S.end())
-        success_count++;
-      if (candidate_S.size() > 2) 
-        unwanted_count++;
+      list L;
+      for (auto s_cand: candidate_S)
+      {
+        auto Ms = babaiNP(matmul(Mtrans, s_cand), B, r[i-1]);
+        L.push_back(make_pair(s_cand, Ms));
+      }
+
+      stats.list_sizes[i] += L.size();
+
+      domain dom(r[i-1]);
+      for (int k = 0; k < r[i-1] - r[i]; k++)
+        {dom[k] = q[m - r[i-1] + k];}
+      for (int k = r[i-1] - r[i]; k < r[i-1]; k++)
+        {dom[k] = ell[i];}
+
+      size_t collision_nums = 0;
+      uint64_t ncf_seed = iter_seeds[iter].ncf_seeds[i];
+      if (ncf_backend == "file") {
+        if (t == 2 && i == t && !tracked_children.empty()) {
+          candidate_S = NCF_lsh_file(
+            dom, L, ell[i-1], w[i-1], b[i], R_lsh[i],
+            collision_nums, tracked_top_outputs, tracked_top_pairs,
+            ncf_spill_dir, ncf_seed, threads);
+        }
+        else {
+          candidate_S = NCF_lsh_file(
+            dom, L, ell[i-1], w[i-1], b[i], R_lsh[i],
+            collision_nums, ncf_spill_dir, ncf_seed, threads);
+        }
+      }
+      else {
+        if (t == 2 && i == t && !tracked_children.empty()) {
+          candidate_S = NCF_lsh_ram(
+            dom, L, ell[i-1], w[i-1], b[i], R_lsh[i],
+            collision_nums, tracked_top_outputs, tracked_top_pairs,
+            ncf_seed, threads);
+        }
+        else {
+          candidate_S = NCF_lsh_ram(
+            dom, L, ell[i-1], w[i-1], b[i], R_lsh[i],
+            collision_nums, ncf_seed, threads);
+        }
+      }
+      stats.collision_numbers[i] += collision_nums;
+      if (t == 2 && i == t) {
+        top_level_survivors = candidate_S;
+      }
+    }
+
+    bool success = false;
+    if (candidate_S.size() != 0) {
+      success = (find(candidate_S.begin(), candidate_S.end(), s) != candidate_S.end());
+    }
+
+    if (t == 2) {
+      uint64_t top_target_class_count = count_target_level1_classes(top_level_survivors, s);
+      stats.top_target_class_count_sum += (double) top_target_class_count;
+      if (top_target_class_count > 0) {
+        stats.top_target_class_positive_runs++;
+        if (success) stats.top_target_class_positive_successes++;
+      }
+      else if (success) {
+        stats.top_target_class_zero_successes++;
+      }
+
+      for (const auto& child: tracked_children)
+      {
+        auto iter = tracked_top_pairs.find(child);
+        uint64_t count = (iter == tracked_top_pairs.end()) ? 0 : iter->second.size();
+        bool survives_top = (top_level_survivors.find(child) != top_level_survivors.end());
+        stats.tracked_top_child_count_sum += (double) count;
+        stats.tracked_top_child_positive_count += (count > 0);
+        stats.tracked_top_child_sample_count++;
+        stats.tracked_top_child_survivor_count += survives_top;
+        if (survives_top && count == 0) {
+          stats.tracked_top_child_survivor_with_zero_pairs++;
+        }
+      }
+    }
+
+    if (success) {
+      stats.success_count++;
+    }
+    if (candidate_S.size() > 2) {
+      stats.unwanted_count++;
+    }
+  };
+
+  ///////////////////////////////////////////////////////////////////////////////////////// Original (RAM)
+  uint32_t outer_threads = max<uint32_t>(1, repeat_threads);
+  outer_threads = min<uint32_t>(outer_threads, max<uint64_t>(1, repeat));
+  if (outer_threads == 1)
+  {
+    LocalStats stats(t+1);
+    for (size_t iter = 0; iter < repeat; iter++)
+    {
+      std::cout << "... Runnning " << iter + 1 << "-th, until now "
+        << stats.success_count << " successes" << '\r' << std::flush;
+      run_attack_iteration(iter, stats);
+    }
+    success_count = stats.success_count;
+    unwanted_count = stats.unwanted_count;
+    list_sizes = stats.list_sizes;
+    collision_numbers = stats.collision_numbers;
+    top_target_class_count_sum = stats.top_target_class_count_sum;
+    top_target_class_positive_runs = stats.top_target_class_positive_runs;
+    top_target_class_positive_successes = stats.top_target_class_positive_successes;
+    top_target_class_zero_successes = stats.top_target_class_zero_successes;
+    tracked_top_child_count_sum = stats.tracked_top_child_count_sum;
+    tracked_top_child_positive_count = stats.tracked_top_child_positive_count;
+    tracked_top_child_sample_count = stats.tracked_top_child_sample_count;
+    tracked_top_child_survivor_count = stats.tracked_top_child_survivor_count;
+    tracked_top_child_survivor_with_zero_pairs = stats.tracked_top_child_survivor_with_zero_pairs;
+  }
+  else
+  {
+    vector<LocalStats> all_stats;
+    all_stats.reserve(outer_threads);
+    for (uint32_t thread_idx = 0; thread_idx < outer_threads; thread_idx++) {
+      all_stats.emplace_back(t+1);
+    }
+
+    vector<thread> repeat_workers;
+    repeat_workers.reserve(outer_threads);
+    for (uint32_t thread_idx = 0; thread_idx < outer_threads; thread_idx++)
+    {
+      repeat_workers.emplace_back([&, thread_idx]() {
+        for (size_t iter = thread_idx; iter < repeat; iter += outer_threads) {
+          run_attack_iteration(iter, all_stats[thread_idx]);
+        }
+      });
+    }
+    for (auto& worker: repeat_workers) {
+      worker.join();
+    }
+
+    for (uint32_t thread_idx = 0; thread_idx < outer_threads; thread_idx++)
+    {
+      success_count += all_stats[thread_idx].success_count;
+      unwanted_count += all_stats[thread_idx].unwanted_count;
+      for (size_t i = 1; i <= t; i++) {
+        list_sizes[i] += all_stats[thread_idx].list_sizes[i];
+        collision_numbers[i] += all_stats[thread_idx].collision_numbers[i];
+      }
+      top_target_class_count_sum += all_stats[thread_idx].top_target_class_count_sum;
+      top_target_class_positive_runs += all_stats[thread_idx].top_target_class_positive_runs;
+      top_target_class_positive_successes += all_stats[thread_idx].top_target_class_positive_successes;
+      top_target_class_zero_successes += all_stats[thread_idx].top_target_class_zero_successes;
+      tracked_top_child_count_sum += all_stats[thread_idx].tracked_top_child_count_sum;
+      tracked_top_child_positive_count += all_stats[thread_idx].tracked_top_child_positive_count;
+      tracked_top_child_sample_count += all_stats[thread_idx].tracked_top_child_sample_count;
+      tracked_top_child_survivor_count += all_stats[thread_idx].tracked_top_child_survivor_count;
+      tracked_top_child_survivor_with_zero_pairs += all_stats[thread_idx].tracked_top_child_survivor_with_zero_pairs;
     }
   }
   ///////////////////////////////////////////////////////////////////////////////////////// 
@@ -323,12 +1032,70 @@ int main(int argc, char* argv[])
   std::cout << "----------- Takes " 
       << chrono::duration_cast<chrono::milliseconds>(end - start).count()
       << " ms for " << repeat << " runs -----------------" << endl;
-  std::cout << "Success prob: " << (double) success_count / repeat
-        << " (# multiple sol: " << (double) unwanted_count /repeat << ")" << endl;
+  double real_success = (double) success_count / repeat;
+  std::cout << "Success prob: " << real_success
+        << " (# multiple sol: " << (double) unwanted_count / repeat << ")" << endl;
   std::cout << "|S_i|: real, theory" << endl;
   for (size_t i = 1; i <= t; i++)
     std::cout << "lv " << i << ": " << (double) list_sizes[i] / repeat << ", " 
         << expected_list_size[i] << endl;
+  if (t == 2)
+  {
+    double top_target_class_mean = top_target_class_count_sum / repeat;
+    double top_target_class_posfrac = (double) top_target_class_positive_runs / repeat;
+    double top_target_class_poisson = 1.0 - exp(-top_target_class_mean);
+    uint64_t top_target_class_zero_runs = repeat - top_target_class_positive_runs;
+    double success_given_top_pos = (top_target_class_positive_runs == 0) ? 0.0
+      : (double) top_target_class_positive_successes / top_target_class_positive_runs;
+    double success_given_top_zero = (top_target_class_zero_runs == 0) ? 0.0
+      : (double) top_target_class_zero_successes / top_target_class_zero_runs;
+    double tracked_top_child_mean = (tracked_top_child_sample_count == 0) ? 0.0
+      : tracked_top_child_count_sum / tracked_top_child_sample_count;
+    double tracked_top_child_posfrac = (tracked_top_child_sample_count == 0) ? 0.0
+      : (double) tracked_top_child_positive_count / tracked_top_child_sample_count;
+    double tracked_top_child_survivor_frac = (tracked_top_child_sample_count == 0) ? 0.0
+      : (double) tracked_top_child_survivor_count / tracked_top_child_sample_count;
+    double tracked_top_child_survivor_zero_pair_frac = (tracked_top_child_sample_count == 0) ? 0.0
+      : (double) tracked_top_child_survivor_with_zero_pairs / tracked_top_child_sample_count;
+    double top_single_pair_success = clamp_prob(top_pair_inclusion * p_adm[2] * p_hash[2]);
+    double tracked_top_child_model_mean = R[2] * top_single_pair_success;
+    double tracked_top_child_model_posfrac = many_witness_success(R[2], top_single_pair_success);
+
+    std::cout << "Top-stage target witness-class count: mean = "
+              << top_target_class_mean
+              << ", positive fraction = " << top_target_class_posfrac
+              << ", 1-exp(-mean) = " << top_target_class_poisson << endl;
+    std::cout << "Conditional success: P(suc | top>0) = "
+              << success_given_top_pos
+              << ", P(suc | top=0) = " << success_given_top_zero << endl;
+    std::cout << "Tracked top child X_top: mean = "
+              << tracked_top_child_mean
+              << ", positive fraction = " << tracked_top_child_posfrac
+              << ", survivor fraction = " << tracked_top_child_survivor_frac
+              << ", survivor&zero-pairs fraction = " << tracked_top_child_survivor_zero_pair_frac
+              << ", Bin-model mean = " << tracked_top_child_model_mean
+              << ", Bin-model positive fraction = " << tracked_top_child_model_posfrac
+              << endl;
+    std::cout << "ScanSummary"
+              << " q=" << q0
+              << " r1=" << r[1]
+              << " original=" << p_suc_original
+              << " compressed=" << p_suc_compressed
+              << " many=" << p_suc_many
+              << " real=" << real_success
+              << " top_target_class_mean=" << top_target_class_mean
+              << " top_target_class_posfrac=" << top_target_class_posfrac
+              << " top_target_class_poisson=" << top_target_class_poisson
+              << " success_given_top_pos=" << success_given_top_pos
+              << " success_given_top_zero=" << success_given_top_zero
+              << " tracked_top_child_mean=" << tracked_top_child_mean
+              << " tracked_top_child_posfrac=" << tracked_top_child_posfrac
+              << " tracked_top_child_survivor_frac=" << tracked_top_child_survivor_frac
+              << " tracked_top_child_survivor_zero_pair_frac=" << tracked_top_child_survivor_zero_pair_frac
+              << " tracked_top_child_model_mean=" << tracked_top_child_model_mean
+              << " tracked_top_child_model_posfrac=" << tracked_top_child_model_posfrac
+              << endl;
+  }
 
   return 0;
 }

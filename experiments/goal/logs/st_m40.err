@@ -1,0 +1,3 @@
+[m40] q=10 R2=20 listincl=2.99075 model_listincl=2.99964 admiss=0.00028125 dedup=0.000265625
+[m40] q=12 R2=20 listincl=2.99075 model_listincl=2.99964 admiss=0.000484375 dedup=0.000421875
+[m40] q=14 R2=20 listincl=2.99075 model_listincl=2.99964 admiss=0.000421875 dedup=0.00040625

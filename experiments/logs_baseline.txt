@@ -1,0 +1,12 @@
+[baseline] q=10 r1=14 comp=0.00218168 many=0.000632504 real=0.13 Ntop=0.155
+[baseline] q=12 r1=12 comp=0.0281464 many=0.00594651 real=0.26 Ntop=0.405
+[baseline] q=14 r1=11 comp=0.0667935 many=0.0207969 real=0.275 Ntop=0.47
+[baseline] q=16 r1=9 comp=0.480822 many=0.189361 real=0.8 Ntop=2.075
+[baseline] q=18 r1=9 comp=0.315499 many=0.1761 real=0.48 Ntop=0.825
+[baseline] q=20 r1=8 comp=0.593562 many=0.417197 real=0.67 Ntop=1.44
+[baseline] q=24 r1=7 comp=0.719736 many=0.633268 real=0.79 Ntop=1.84
+[baseline] q=28 r1=6 comp=0.913461 many=0.856451 real=0.91 Ntop=3.165
+[baseline] q=34 r1=5 comp=0.988765 many=0.971927 real=0.985 Ntop=5.425
+[baseline] q=42 r1=5 comp=0.807444 many=0.770752 real=0.79 Ntop=1.955
+[baseline] q=50 r1=4 comp=0.99357 many=0.986706 real=0.985 Ntop=5.625
+[baseline] DONE -> /home/yongha/PrimalMeetLWE/experiments/results/sweep_baseline.csv

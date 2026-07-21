@@ -1,0 +1,12 @@
+[d36] q=10 r1=14 comp=0.00283552 many=0.000822101 real=0.12 Ntop=0.17
+[d36] q=12 r1=12 comp=0.0364381 many=0.00771406 real=0.38 Ntop=0.56
+[d36] q=14 r1=11 comp=0.0859546 many=0.0268715 real=0.325 Ntop=0.47
+[d36] q=16 r1=10 comp=0.195038 many=0.068968 real=0.345 Ntop=0.51
+[d36] q=18 r1=9 comp=0.389096 many=0.220272 real=0.525 Ntop=0.97
+[d36] q=20 r1=8 comp=0.689784 many=0.49674 real=0.695 Ntop=1.755
+[d36] q=24 r1=7 comp=0.808659 many=0.720044 real=0.81 Ntop=2.11
+[d36] q=28 r1=6 comp=0.958473 many=0.912555 real=0.965 Ntop=3.975
+[d36] q=34 r1=5 comp=0.997078 many=0.988013 real=1 Ntop=7.005
+[d36] q=42 r1=5 comp=0.882537 many=0.847632 real=0.885 Ntop=2.37
+[d36] q=50 r1=4 comp=0.998585 many=0.995378 real=1 Ntop=6.885
+[d36] DONE -> /home/yongha/PrimalMeetLWE/experiments/results/sweep_d36.csv

@@ -1,0 +1,8 @@
+[B/tiny] q=12 r1ov=5 r1act=5 real=0.8255 comp=0.669044 E[N]=3.2145 beta=0.6112
+[B/tiny] q=14 r1ov=5 r1act=5 real=0.6825 comp=0.606884 E[N]=1.8305 beta=0.681
+[B/tiny] q=16 r1ov=5 r1act=5 real=0.528 comp=0.487078 E[N]=1.1115 beta=0.699
+[B/tiny] q=18 r1ov=5 r1act=5 real=0.3885 comp=0.404153 E[N]=0.6595 beta=0.7608
+[B/tiny] q=20 r1ov=5 r1act=5 real=0.2605 comp=0.293141 E[N]=0.417 beta=0.7528
+[B/tiny] q=24 r1ov=5 r1act=5 real=0.1355 comp=0.148637 E[N]=0.1855 beta=0.7953
+[B/tiny] q=28 r1ov=5 r1act=5 real=0.081 comp=0.0785521 E[N]=0.0975 beta=0.879
+[B/tiny] DONE -> /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/scanB_tiny.csv

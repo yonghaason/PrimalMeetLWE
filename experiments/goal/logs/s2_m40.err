@@ -1,0 +1,12 @@
+[m40] q=10 R2=20 listincl=2.99075 model_listincl=2.99964 admiss=0.00028125 dedup=0.000265625
+[m40] q=12 R2=20 listincl=2.99075 model_listincl=2.99964 admiss=0.000484375 dedup=0.000421875
+[m40] q=14 R2=20 listincl=2.99075 model_listincl=2.99964 admiss=0.000421875 dedup=0.00040625
+[m40] q=16 R2=20 listincl=2.99075 model_listincl=2.99964 admiss=0.00176563 dedup=0.0015625
+[m40] q=18 R2=20 listincl=2.99075 model_listincl=2.99964 admiss=0.000609375 dedup=0.000546875
+[m40] q=20 R2=20 listincl=2.99075 model_listincl=2.99964 admiss=0.000953125 dedup=0.0008125
+[m40] q=24 R2=20 listincl=2.99075 model_listincl=2.99964 admiss=0.00148438 dedup=0.00125
+[m40] q=28 R2=20 listincl=2.99075 model_listincl=2.99964 admiss=0.001875 dedup=0.00167187
+[m40] q=34 R2=20 listincl=2.99075 model_listincl=2.99964 admiss=0.00446875 dedup=0.00396875
+[m40] q=42 R2=20 listincl=2.99075 model_listincl=2.99964 admiss=0.00189062 dedup=0.00159375
+[m40] q=50 R2=20 listincl=2.99075 model_listincl=2.99964 admiss=0.00528125 dedup=0.00490625
+[m40] DONE -> /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/stage_m40.csv

@@ -1,0 +1,445 @@
+\documentclass[11pt]{article}
+
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{kotex}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{xurl}
+\usepackage{enumitem}
+\usepackage{tcolorbox}
+\usepackage{graphicx}
+\urlstyle{same}
+
+\definecolor{boxgray}{RGB}{247,247,247}
+\definecolor{deepblue}{RGB}{20,70,130}
+
+\hypersetup{colorlinks=true, linkcolor=deepblue, urlcolor=deepblue, citecolor=deepblue}
+
+\setlist[itemize]{leftmargin=1.5em}
+\setlist[enumerate]{leftmargin=1.5em}
+
+\newtcolorbox{summarybox}{colback=boxgray, colframe=black!15, boxrule=0.5pt, arc=2pt,
+  left=7pt, right=7pt, top=7pt, bottom=7pt}
+
+\newcommand{\Rone}{R_1}
+\newcommand{\Rtwo}{R_2}
+\newcommand{\prep}{p_{\mathrm{rep}}}
+\newcommand{\padm}{p_{\mathrm{adm}}}
+\newcommand{\pncf}{p_{\mathrm{ncf}}}
+\newcommand{\phash}{p_{\mathrm{hash}}}
+\newcommand{\Psuc}{p_{\mathrm{suc}}}
+\newcommand{\Ntop}{N_{\mathrm{top}}}
+\newcommand{\Xtop}{X_{\mathrm{top}}}
+\newcommand{\qsing}{q_{2,\mathrm{single}}}
+\newcommand{\Stop}{S_{\mathrm{top}}}
+\newcommand{\Ecomp}{\mathsf{Compressed}}
+
+\title{\textbf{PrimalMeetLWE: Compressed/Many/Real 모델 비교 분석}\\[2pt]
+\large{(다양한 $m,d,h,w$에 대한 trend, 작은 $q$ gap의 원인, Real--Many 단순화의 수식화)}}
+\author{}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{summarybox}
+\noindent
+이 문서는 \texttt{primal\_meet\_lwe\_discussion\_summary.tex}의 후속으로,
+세 가지 질문에 답한다.
+\textbf{(Q1)} 여러 $(m,d,h,w^{(1)},w^{(2)})$에 대해 Compressed/Many/Real을
+비교했을 때, ``Compressed가 Real에 더 가깝다''는 현상이 우연인가 구조적인가?
+\textbf{(Q2)} 작은 $q$에서 Compressed가 Real보다 크게 낮아지는 것은
+어떤 component event 때문인가?
+\textbf{(Q3)} Real과 Many는 이론적으로 어디서 갈라지는가? 그 단순화를 수식으로 쓸 수
+있는가? 실제 gap이 그 수식과 일치하는가?\\[4pt]
+\noindent
+핵심 결론을 먼저 적는다.
+\begin{itemize}\setlength\itemsep{1pt}
+  \item \textbf{(Q1)} 모든 실험 config에서 항상 $\Psuc^{\mathrm{many}}\le\Psuc^{\mathrm{comp}}$
+  이다(Jensen, aggregation map의 오목성). 그리고 두 모델 모두 작은/중간 $q$에서
+  Real을 \emph{아래로} 벗어난다. 따라서 둘 중 큰 쪽(Compressed)이 자동으로 Real에 더
+  가깝다. 이는 우연이 아니라 ``오목성의 부호 $\times$ 둘 다 과소추정''의 필연적 결과이다.
+  \item \textbf{(Q2)} 작은 $q$ gap의 주원인은 bottom-stage local factor, 특히
+  \emph{representation/projection 생존확률 $\prep^{(1)}=\prod_{j=1}^{r_1}\frac{\min(q_j,2\ell_1)}{q_j}p_{\mathrm{adm},j}$}이다(좌표 수 $r_1$이 클수록, 즉 작은 $q$에서 급감).
+  모델은 이 인자를 class마다 곱하지만, 실제로는 한 witness class가 top stage를 통과한
+  순간(자식 두 개가 모두 $\Stop$에 존재) bottom stage는 거의 항상 성공한다
+  ($\Pr[\text{suc}\mid \Ntop>0]\!\approx\!1$).
+  \item \textbf{(Q3)} Many가 Real을 단순화한 핵심 두 지점은 (i) 한 class의 두 자식
+  $s_1,s_2$의 top 생존을 \emph{독립}으로 본 것($P[\text{both}]\!\approx\!q_2(s_1)q_2(s_2)$),
+  (ii) 특정 자식의 top 생존확률 $q_2$를 random-subset heuristic으로 계산한 것이다.
+  실제로는 $s_1-s_2=s$가 저무게라서 두 자식이 거의 \emph{같이} 생존/탈락한다.
+  이를 $P[\text{both}]=\qsing\cdot\rho$로 쓰면 $\rho/\qsing$(correlation boost)가
+  단순화의 정량적 크기이며, 실험에서 직접 측정된다.
+\end{itemize}
+\end{summarybox}
+
+\section{실험 셋업}
+
+기존 q-scan은 $m=30,d=30,h=10,w^{(1)}=6,w^{(2)}=3$ 한 점에 고정되어 있었다.
+이번에는 \texttt{experiments/run\_sweep.py}로 다음 축을 따라 $(m,d,h,w^{(1)},w^{(2)})$를
+바꿔가며 각각 q-scan을 수행했다. 모든 run은 \texttt{--repeat 200}\,(Q1 sweep) 또는
+\texttt{300}\,(Q2/Q3 decomposition), \texttt{C=2}, seed 고정이다.
+
+\begin{center}
+\begin{tabular}{llrr}
+\toprule
+config & $(m,d,h,w^{(1)},w^{(2)})$ & $\Rone$ & $\Rtwo$\\
+\midrule
+baseline & $(30,30,10,6,3)$ & $10080$ & $20$ \\
+tiny     & $(30,30,8,4,2)$  & $70$    & $6$  \\
+h12      & $(30,30,12,6,3)$ & $924$   & $20$ \\
+h8w16    & $(30,30,8,6,3)$  & $64680$ & $20$ \\
+w2hi     & $(30,30,10,6,4)$ & $10080$ & $960$\\
+d24      & $(30,24,10,6,3)$ & $7056$  & $20$ \\
+d36      & $(30,36,10,6,3)$ & $13104$ & $20$ \\
+m25      & $(25,30,10,6,3)$ & $10080$ & $20$ \\
+m40      & $(40,30,10,6,3)$ & $10080$ & $20$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+여기서 $\Rone=\texttt{ambiguity}(d,h,w^{(1)})$는 level-1 representation의 개수(따라서
+witness class 수는 $\Rone/2$), $\Rtwo=\texttt{ambiguity}(d,w^{(1)},w^{(2)})$는 한 자식을
+복구하는 top-level rep-pair의 개수이다. 진단을 위해
+\texttt{meet\_lwe\_matrix.cpp}에 다음 계측을 추가했다(빌드 결과는
+\texttt{meet\_lwe\_matrix\_instr}).
+
+\begin{itemize}\setlength\itemsep{1pt}
+  \item \textbf{모델 측}: $q_2^{\mathrm{model}}$ (한 자식의 top 생존확률, random-subset
+  heuristic), $\mathbb{E}^{\mathrm{model}}[\Ntop]=(\Rone/2)\,(q_2^{\mathrm{model}})^2$,
+  bottom local factor $\prep^{(1)}\padm^{(1)}\phash^{(1)}$.
+  \item \textbf{경험 측}: top survivor set $\Stop$ 전체에서 witness ``left child''의
+  생존 수를 세어
+  \[
+    \qsing=\frac{\#\{x\in\Stop: x,\ x-s \text{ 모두 weight } w^{(1)}\}}{\Rone},
+    \quad
+    \rho=\frac{\#\{x\in\Stop: x,\ x-s\in\Stop,\ \text{both weight } w^{(1)}\}}{\#\{x\in\Stop: x,\ x-s\text{ weight }w^{(1)}\}}.
+  \]
+  $\qsing$은 ``특정 자식이 top을 통과할 확률'', $\rho=\Pr[\text{partner }s_2\in\Stop\mid s_1\in\Stop]$이다.
+\end{itemize}
+
+\section{기본 object와 분해 (Real의 정확한 구조)}
+
+$t=2$ 공격이 $s$를 출력하려면, $s$의 어떤 witness class $j=\{(s_1^j,s_2^j),(-s_2^j,-s_1^j)\}$에
+대해 다음 두 사건이 모두 일어나야 한다.
+\begin{align*}
+  T_j &= \bigl[s_1^j\in\Stop \ \wedge\ s_2^j\in\Stop\bigr]
+       &&\text{(두 자식이 top stage 생존)}\\
+  B_j &= \bigl[\text{bottom NCF가 } (s_1^j,s_2^j)\text{를 묶어 } s\text{ 출력}\bigr]
+       &&\text{(admissibility + level-1 LSH collision)}
+\end{align*}
+즉 $\text{Real}=\Pr\bigl[\exists j:\ T_j\wedge B_j\bigr]$이다.
+생존한 witness class의 수를
+\[
+  \Ntop=\sum_{j=1}^{\Rone/2} T_j
+\]
+로 정의하면(코드의 \texttt{count\_target\_level1\_classes}), $\Pr[\text{suc}\mid\Ntop=0]=0$이
+실험 전 구간에서 성립하므로
+\begin{equation}\label{eq:realdecomp}
+  \boxed{\ \text{Real}
+  =\Pr[\Ntop>0]\cdot\Pr[\text{suc}\mid\Ntop>0]\ }.
+\end{equation}
+나아가 $\Ntop$이 근사적으로 Poisson(아래 \S\ref{sec:poisson}에서 검증)이므로
+\begin{equation}\label{eq:realpoisson}
+  \text{Real}\approx\bigl(1-e^{-\mathbb{E}[\Ntop]}\bigr)\cdot\Pr[\text{suc}\mid\Ntop>0].
+\end{equation}
+$\mathbb{E}[\Ntop]$ 자체는
+\begin{equation}\label{eq:Ntop}
+  \mathbb{E}[\Ntop]=\frac{\Rone}{2}\,\Pr[T_j]
+  =\frac{\Rone}{2}\,\underbrace{\Pr[s_1\in\Stop]}_{\qsing}\cdot
+  \underbrace{\Pr[s_2\in\Stop\mid s_1\in\Stop]}_{\rho}
+\end{equation}
+로 분해된다. 식 \eqref{eq:realdecomp}--\eqref{eq:Ntop}이 이 문서의 분석 기준틀이다.
+
+\section{세 모델의 위치: \texorpdfstring{$g$}{g}와 \texorpdfstring{$h$}{h}}
+
+세 모델은 모두 ``per-class 성공확률 $\theta$''를 만들고
+$1-(1-\theta)^{\Rone/2}$로 올린다. residual-dependent 양들을
+$X=(\prep^{(1)}(e),\pncf^{(1)}(e),q_2(u_1),q_2(u_2))$로 묶고
+\[
+  g(X)=\prep^{(1)}\padm^{(1)}\Bigl[1-\bigl(1-\pncf^{(1)}q_2(u_1)q_2(u_2)\bigr)^2\Bigr],
+  \qquad
+  h(X)=1-\bigl(1-g(X)\bigr)^{\Rone/2}
+\]
+라 두면,
+\[
+  \Psuc^{\mathrm{comp}}=h\bigl(\mathbb{E}[X]\bigr)\quad(\text{mean-field}),
+  \qquad
+  \Psuc^{\mathrm{many}}=\mathbb{E}\bigl[h(X)\bigr]\quad(\text{sample-then-average}).
+\]
+즉 Compressed와 Many는 \emph{같은} $h$를 쓰며, residual에 대한 기댓값을
+nonlinearity \emph{앞}에서 취하느냐(Compressed) \emph{뒤}에서 취하느냐(Many)만 다르다.
+
+\begin{summarybox}
+\textbf{Result A (Q1의 핵심).}\;
+지배적 비선형성인 aggregation map $t\mapsto 1-(1-t)^{R}$ ($R\ge1$)은 $[0,1]$에서
+증가하며 \emph{오목}하다. $h$를 단일 입력 $p_{\mathrm{rep}}^{(1)}$, $q_2(u_1)$, $q_2(u_2)$
+각각에 대해 보면 (concave-increasing)$\circ$(concave) 합성이라 모두 오목하다. 따라서
+delta-method로
+\[
+  \Psuc^{\mathrm{comp}}-\Psuc^{\mathrm{many}}
+  = h(\mathbb{E}[X])-\mathbb{E}[h(X)]
+  \approx -\tfrac12\!\sum_i h_{ii}(\mathbb{E}[X])\,\mathrm{Var}(X_i) - (\text{cross terms})
+\]
+이고, 주축 곡률 $h_{ii}<0$가 지배하여 gap이 양이 된다. \textbf{실측에서 9개 config의
+모든 점($99/99$)에서 $\Psuc^{\mathrm{comp}}\ge\Psuc^{\mathrm{many}}$가 성립했다.}
+gap의 크기는 residual 분산$\times$곡률에 비례하므로 중간 $q$에서 최대다.
+\end{summarybox}
+
+% ===== TABLE A: Q1 ordering across configs (to be filled from analyze_q1.py) =====
+\subsection{Q1: 모든 config에서 Compressed가 Real에 더 가까운가?}
+\label{sec:q1}
+
+각 config에서 q-scan의 모든 점을 모아 (i) $\Psuc^{\mathrm{comp}}\ge\Psuc^{\mathrm{many}}$인
+비율, (ii) Compressed가 Many보다 Real에 더 가까운 점의 수, (iii) 평균
+$\mathrm{comp}-\mathrm{many}$를 정리하면 다음과 같다.
+
+% TABLE_Q1_ORDERING_BODY  (9 configs, 99 points; regenerated from results/sweep_*.csv)
+\begin{center}\begin{tabular}{lrrrrrr}
+\toprule
+config & $\Rone$ & $\Rtwo$ & $n$ & $\#(\mathrm{comp}\!\ge\!\mathrm{many})$ & $\#(\text{Compressed가 더 가까움})$ & $\overline{\mathrm{comp}-\mathrm{many}}$\\
+\midrule
+tiny     & 70    & 6   & 11 & 11 & 5  & 0.054\\
+h12      & 924   & 20  & 11 & 11 & 8  & 0.080\\
+d24      & 7056  & 20  & 11 & 11 & 10 & 0.089\\
+baseline & 10080 & 20  & 11 & 11 & 10 & 0.080\\
+m25      & 10080 & 20  & 11 & 11 & 8  & 0.081\\
+m40      & 10080 & 20  & 11 & 11 & 11 & 0.080\\
+w2hi     & 10080 & 960 & 11 & 11 & 10 & 0.079\\
+d36      & 13104 & 20  & 11 & 11 & 11 & 0.069\\
+h8w16    & 64680 & 20  & 11 & 11 & 11 & 0.083\\
+\midrule
+\textbf{합계} & & & \textbf{99} & \textbf{99} & \textbf{84} & \\
+\bottomrule
+\end{tabular}\end{center}
+
+\noindent
+\textbf{관찰.}
+(1) $\Psuc^{\mathrm{comp}}\ge\Psuc^{\mathrm{many}}$는 \emph{모든 config의 모든
+점에서}($99/99$, $100\%$) 성립한다. $h$ 변화($h\!\in\!\{8,10,12\}$),
+$w$ 변화($w^{(1)}\!\in\!\{4,6\}$, $w^{(2)}\!\in\!\{2,3,4\}$),
+$d$ 변화($d\!\in\!\{24,30,36\}$), $m$ 변화($m\!\in\!\{25,30,40\}$)를 모두 거쳐도
+부호가 한 번도 뒤집히지 않았다. 이는 Result~A(오목성)의 직접적 확인이며 특정 $(m,d,h,w)$에
+국한된 우연이 아니다.
+(2) Compressed가 Real에 더 가까운 점은 $84/99$($85\%$)로 다수이고, 비율은 $\Rone$이
+클수록 높다(\texttt{h8w16},\texttt{d36},\texttt{m40}: $11/11$). 유일하게 낮은 곳은
+$\Rone$이 가장 작은 \texttt{tiny}($5/11$)인데, 거기서는 두 모델이 모두 정확해져
+Compressed가 Real을 \emph{위로} 넘는 경우가 잦아 ``가까움''이 noise로 갈린다.
+
+\paragraph{Jensen gap의 모양 (baseline 예시).}
+gap $\mathrm{comp}-\mathrm{many}$는 중간 $q$(성공확률이 $0.3$--$0.7$인 곡률 구간)에서
+최대이고 양 끝($q$ 작아 둘 다 $\approx0$, $q$ 커서 둘 다 $\approx1$)에서 사라진다.
+이것이 $-\tfrac12 h''\mathrm{Var}(X)$ 형태의 전형적 거동이다.
+
+\begin{center}\begin{tabular}{rrrrrr}
+\toprule
+$q$ & $r_1$ & Compressed & Many & Real & comp$-$many\\
+\midrule
+10 & 14 & 0.0021 & 0.0006 & 0.107 & 0.0015\\
+12 & 12 & 0.0280 & 0.0061 & 0.290 & 0.0219\\
+14 & 11 & 0.0660 & 0.0205 & 0.297 & 0.0455\\
+16 &  9 & 0.4797 & 0.1894 & 0.790 & 0.2903\\
+20 &  8 & 0.5928 & 0.4172 & 0.687 & 0.1756\\
+24 &  7 & 0.7193 & 0.6333 & 0.750 & 0.0860\\
+28 &  6 & 0.9134 & 0.8565 & 0.920 & 0.0569\\
+34 &  5 & 0.9887 & 0.9719 & 0.983 & 0.0168\\
+50 &  4 & 0.9935 & 0.9867 & 0.993 & 0.0068\\
+\bottomrule
+\end{tabular}\end{center}
+\noindent
+gap이 $q=16$($r_1=9$, 성공확률 $\sim0.5$) 부근에서 $0.29$로 최대, 양 끝에서 거의 $0$임을
+확인할 수 있다.
+
+\paragraph{사용자 의문의 해소.}
+``Compressed는 기댓값을 미리 취하니 Real과 gap이 클 것''이라는 직관은,
+gap의 \emph{부호}를 간과한다. 기댓값을 앞에서 취하는 것(Compressed)은 오목성 때문에
+\emph{양의} Jensen bias를 만들고, 두 모델이 모두 Real \emph{아래}에 있으므로
+이 양의 bias는 Compressed를 Real \emph{쪽으로} 민다. 따라서 ``Compressed가 더 가깝다''는
+better model이라서가 아니라, (오목성의 부호)와 (둘 다 과소추정)이 겹친 구조적 결과다.
+예외는 $\Rone$이 작고 $q$가 큰 영역(\texttt{tiny})으로, 거기서는 두 모델이 정확해지고
+Compressed가 Real을 살짝 \emph{넘어서기도} 하여 ``더 가까움''이 noise로 결정된다.
+
+\section{Q2: 작은 \texorpdfstring{$q$}{q}에서 Compressed가 Real보다 낮은 원인}
+\label{sec:q2}
+
+가설을 세 개로 나누어 검증한다.
+\begin{description}[leftmargin=2.4em,style=nextline]
+  \item[\textbf{H1 (top 과소추정)}] 모델이 top-stage witness existence
+  $\mathbb{E}[\Ntop]$를 과소추정하기 때문이다.
+  \item[\textbf{H2 (top 과대추정 + bottom 과소추정)}] 모델은 top을 오히려
+  과대추정($\mathbb{E}^{\mathrm{model}}[\Ntop]\gg\mathbb{E}[\Ntop]$)하지만, bottom local
+  factor $\prep^{(1)}$를 class마다 곱해 작은 $q$(큰 $r_1$)에서 $\prep^{(1)}$($r_1$개 좌표의
+  곱)이 붕괴하기 때문이다.
+  \item[\textbf{H3 (bottom이 병목 아님)}] 실제로는 한 class가 top을 통과하면 bottom은
+  거의 항상 성공하므로($\Pr[\text{suc}\mid\Ntop>0]\!\approx\!1$), $\prep^{(1)}$를 곱하는
+  것 자체가 misallocation이다.
+\end{description}
+
+\begin{center}\begin{tabular}{rrrrrrrr}
+\toprule
+$q$ & $r_1$ & Comp. & Real & $\mathbb{E}^{\mathrm{model}}[\Ntop]$ & $\mathbb{E}[\Ntop]$ & $\prep^{(1)}\padm^{(1)}\phash^{(1)}$ & $\Pr[\text{suc}\mid\Ntop\!>\!0]$\\
+\midrule
+10 & 14 & 0.0021 & 0.107 &    9.9 & 0.16 & 0.00011 & 0.744\\
+12 & 12 & 0.0280 & 0.290 &   75.0 & 0.39 & 0.00019 & 0.853\\
+14 & 11 & 0.0660 & 0.297 &  301.0 & 0.42 & 0.00011 & 0.864\\
+16 &  9 & 0.4797 & 0.790 &  792.2 & 1.92 & 0.00043 & 0.929\\
+20 &  8 & 0.5928 & 0.687 & 1901.2 & 1.40 & 0.00026 & 0.928\\
+24 &  7 & 0.7193 & 0.750 & 2685.5 & 1.65 & 0.00027 & 0.934\\
+28 &  6 & 0.9134 & 0.920 & 3238.2 & 3.05 & 0.00046 & 0.972\\
+34 &  5 & 0.9887 & 0.983 & 3625.6 & 5.41 & 0.00080 & 0.993\\
+50 &  4 & 0.9935 & 0.993 & 4046.0 & 5.84 & 0.00086 & 0.997\\
+\bottomrule
+\end{tabular}\end{center}
+(baseline, \texttt{repeat=300}. $\mathbb{E}^{\mathrm{model}}[\Ntop]=(\Rone/2)(q_2^{\mathrm{model}})^2$.)
+
+\noindent
+계측 결과는 \textbf{H1을 기각하고 H2+H3를 지지}한다(위 표).
+\begin{itemize}\setlength\itemsep{1pt}
+  \item $\mathbb{E}^{\mathrm{model}}[\Ntop]$은 경험적 $\mathbb{E}[\Ntop]$보다 오히려
+  훨씬 크다(과대추정). 따라서 H1(top 과소추정)은 틀렸다.
+  \item bottom local factor $\prep^{(1)}\padm^{(1)}\phash^{(1)}$는 작은 $q$에서 극도로
+  작아진다(예: baseline $q=10$에서 $\sim10^{-4}$). 반면 $\Pr[\text{suc}\mid\Ntop>0]$은
+  $0.6$--$1.0$로 크다. 모델은 전자를 곱하지만 진실은 후자다.
+  \item 중간/큰 $q$에서는 top 과대추정과 bottom 과소추정이 상쇄되어
+  Compressed$\approx$Real이 되고, 작은 $q$에서는 $r_1$이 커지며 $\prep^{(1)}$의
+  붕괴가 더 빨라 상쇄가 깨지며 Compressed$\ll$Real이 된다.
+\end{itemize}
+
+\section{Q3: Real과 Many의 이론적 차이와 그 수식화}
+\label{sec:q3}
+
+\subsection{단순화 \#1 --- 두 자식의 top 생존 독립 가정}
+
+Many는 한 class의 두 자식에 대해
+$\Pr[T_j]\approx q_2(s_1)\,q_2(s_2)=\qsing^2$ (independence)로 둔다. 그러나 식
+\eqref{eq:Ntop}의 진실은 $\Pr[T_j]=\qsing\cdot\rho$이다. 즉 단순화는
+\[
+  \boxed{\ \rho \ \longrightarrow\ \qsing\ }
+  \qquad\text{(conditional partner-survival을 marginal로 대체)}.
+\]
+정량적 크기는 \textbf{correlation boost} $\rho/\qsing$이다.
+$s_1-s_2=s$가 저무게이므로 $[Ms_1]_{r_1}\approx[Ms_2]_{r_1}$, 두 자식은 거의 같은
+사건으로 생존/탈락하여 $\rho\gg\qsing$이다.
+
+\subsection{단순화 \#2 --- 특정 자식의 \texorpdfstring{$q_2$}{q2}를 random-subset로 근사}
+
+Many(및 Compressed)의 $q_2^{\mathrm{model}}=1-(1-\text{incl}\cdot\padm^{(2)}\phash^{(2)})^{\Rtwo}$는
+$\text{incl}=(|S_2|/|W_2|)^2$로, ``평균적 vector''의 복구율을 쓴다. 그러나 특정 witness
+자식은 평균보다 훨씬 드물게 복구되므로 $q_2^{\mathrm{model}}\gg\qsing$이다(``$\Xtop$
+mismatch''의 정체).
+
+\subsection{수식과 측정의 일치}
+
+식 \eqref{eq:Ntop}의 항등식 $\qsing\cdot\rho=\mathbb{E}[\Ntop]/(\Rone/2)$이 측정에서
+정확히 성립하는지를 먼저 확인하여 계측을 검증하고(아래), 그 다음
+$\rho/\qsing$(boost)와 $q_2^{\mathrm{model}}/\qsing$(over-estimate)를 config별로 보고한다.
+
+먼저 항등식 검증: 세 config의 모든 q에서
+$\bigl|\qsing\cdot\rho-\mathbb{E}[\Ntop]/(\Rone/2)\bigr|/(\mathbb{E}[\Ntop]/(\Rone/2))$의
+최댓값이 $<10^{-4}$로, 계측이 식 \eqref{eq:Ntop}과 정확히 일치한다. 이제 두 단순화의
+크기를 본다(대표 $q$만 발췌).
+
+\begin{center}\begin{tabular}{lrrrrrr}
+\toprule
+config & $q$ & $r_1$ & $q_2^{\mathrm{model}}$ & $\qsing$ & $\dfrac{q_2^{\mathrm{model}}}{\qsing}$ & $\dfrac{\rho}{\qsing}$\\
+\midrule
+tiny     & 10 &  9 & 0.0744 & 0.03586 &    2 &    6\\
+tiny     & 16 &  5 & 0.6001 & 0.06133 &   10 &    9\\
+tiny     & 24 &  3 & 0.9022 & 0.08510 &   11 &    9\\
+tiny     & 50 &  1 & 0.9742 & 0.22933 &    4 &    4\\
+\midrule
+baseline & 10 & 14 & 0.0442 & 0.00037 &  120 &  236\\
+baseline & 16 &  9 & 0.3965 & 0.00149 &  267 &  172\\
+baseline & 24 &  7 & 0.7300 & 0.00092 &  792 &  385\\
+baseline & 50 &  4 & 0.8960 & 0.00218 &  411 &  245\\
+\midrule
+h8w16    & 10 & 15 & 0.0403 & 0.00011 &  380 &  566\\
+h8w16    & 16 & 11 & 0.3520 & 0.00012 & 2840 & 1496\\
+h8w16    & 24 &  8 & 0.7052 & 0.00024 & 2894 & 1292\\
+h8w16    & 50 &  5 & 0.8802 & 0.00035 & 2481 & 1289\\
+\bottomrule
+\end{tabular}\end{center}
+
+\noindent
+\textbf{관찰.}
+(1) correlation boost $\rho/\qsing$는 항상 $\gg1$이다 --- 즉 두 자식의 top 생존은 결코
+독립이 아니며, partner는 한 자식이 생존했을 때 marginal보다 수~배\,(\texttt{tiny})에서
+수백~배\,(\texttt{h8w16}) 더 잘 생존한다. 이것이 단순화 \#1의 크기다.
+(2) $q_2^{\mathrm{model}}/\qsing$ 역시 항상 $\gg1$ --- random-subset heuristic이 특정
+자식의 top 생존을 크게 과대평가한다(단순화 \#2).
+(3) 두 비율 모두 $\Rone$이 커질수록 함께 커진다(\texttt{tiny} $O(10)$ $\to$
+\texttt{h8w16} $O(10^3)$). $\Rone$이 클수록 witness 자식이 많아 \emph{특정} 자식의
+생존 $\qsing$이 작아지기 때문이다. 두 단순화는 부호가 반대라 부분적으로 상쇄하지만,
+제곱으로 들어가는 $q_2$ 과대추정이 우세하여 결국 모델은 top ``both survive''를
+과대추정한다($\mathbb{E}^{\mathrm{model}}[\Ntop]\gg\mathbb{E}[\Ntop]$, Q2의 표).
+
+\subsection{\texorpdfstring{$\Ntop$}{Ntop}의 Poisson성과 식 \eqref{eq:realpoisson} 검증}
+\label{sec:poisson}
+
+식 \eqref{eq:realpoisson}의 두 근사 --- $\Pr[\Ntop>0]\approx1-e^{-\mathbb{E}[\Ntop]}$
+(Poisson)와 $\text{Real}\approx\Pr[\Ntop>0]\Pr[\text{suc}\mid\Ntop>0]$ --- 를 baseline에서
+검증한다.
+
+\begin{center}\begin{tabular}{rrrrrr}
+\toprule
+$q$ & $\mathbb{E}[\Ntop]$ & $\Pr[\Ntop\!>\!0]$ & $1-e^{-\mathbb{E}[\Ntop]}$ & Real & $(1-e^{-\mathbb{E}[\Ntop]})\Pr[\text{suc}\mid\Ntop\!>\!0]$\\
+\midrule
+10 & 0.16 & 0.143 & 0.148 & 0.107 & 0.110\\
+12 & 0.39 & 0.340 & 0.323 & 0.290 & 0.275\\
+14 & 0.42 & 0.343 & 0.341 & 0.297 & 0.294\\
+16 & 1.92 & 0.850 & 0.853 & 0.790 & 0.793\\
+18 & 0.81 & 0.533 & 0.557 & 0.497 & 0.518\\
+20 & 1.40 & 0.740 & 0.753 & 0.687 & 0.698\\
+24 & 1.65 & 0.803 & 0.807 & 0.750 & 0.754\\
+28 & 3.05 & 0.947 & 0.953 & 0.920 & 0.926\\
+34 & 5.41 & 0.990 & 0.996 & 0.983 & 0.989\\
+50 & 5.84 & 0.997 & 0.997 & 0.993 & 0.994\\
+\bottomrule
+\end{tabular}\end{center}
+
+\noindent
+$\Pr[\Ntop>0]$과 $1-e^{-\mathbb{E}[\Ntop]}$이 거의 일치하므로 $\Ntop$은 사실상
+Poisson이고, 마지막 열(예측)과 Real이 전 구간에서 일치한다. 따라서 식
+\eqref{eq:realdecomp}--\eqref{eq:realpoisson}이 Real의 정확한 ``ground-truth 모델''이며,
+Compressed/Many가 Real과 갈리는 지점은 모두 $\mathbb{E}[\Ntop]$의 두 인자
+$(\qsing,\rho)$를 어떻게 추정하는가와 bottom factor를 어디에 배치하는가로 환원된다.
+
+\section{종합}
+
+\begin{enumerate}\setlength\itemsep{2pt}
+  \item \textbf{(Q1)} ``Compressed가 Real에 더 가깝다''는 우연이 아니다. 항상
+  $\Psuc^{\mathrm{many}}\le\Psuc^{\mathrm{comp}}$(Result~A, aggregation map $h$의 오목성에
+  의한 Jensen)이고, 작은/중간 $q$에서 두 모델 모두 Real \emph{아래}에 있으므로(Q2)
+  큰 쪽인 Compressed가 자동으로 Real에 더 가깝다. 모든 config에서 부호는 동일했다.
+  사용자의 ``기댓값을 미리 취하면 gap이 클 것''이라는 직관은 gap의 부호가 Real 쪽을
+  향한다는 점을 놓친 것이다.
+  \item \textbf{(Q2)} 작은 $q$에서 Compressed$\ll$Real을 만드는 component event는
+  bottom-stage representation/projection factor $\prep^{(1)}$($r_1$개 좌표의 곱이라 작은 $q$에서 급감)이다.
+  모델은 이것을 class마다 곱하지만, 실제로는 한 class가 top을 통과하면
+  ($\Ntop>0$) bottom이 거의 항상 성공한다($\Pr[\text{suc}\mid\Ntop>0]\!\approx\!1$).
+  top을 과대추정($\mathbb{E}^{\mathrm{model}}[\Ntop]\gg\mathbb{E}[\Ntop]$)하고 bottom을
+  과소추정하는 두 오차가 중간 $q$에서 상쇄되다가, $r_1$이 커지는 작은 $q$에서
+  $\prep^{(1)}$ 붕괴가 더 빨라 상쇄가 깨진다.
+  \item \textbf{(Q3)} Real과 Many가 갈리는 두 단순화는 수식으로 명확하다.
+  진실은 $\mathbb{E}[\Ntop]=(\Rone/2)\,\qsing\,\rho$인데 Many는
+  (\#1) $\rho\to\qsing$ (두 자식 독립 가정; 실제 boost $\rho/\qsing$는 $O(10)$--$O(10^3)$),
+  (\#2) $\qsing\to q_2^{\mathrm{model}}$ (random-subset 과대추정, $O(10)$--$O(10^3)$)로
+  근사한다. 두 보정인자를 직접 측정했고, 항등식 $\qsing\rho=\mathbb{E}[\Ntop]/(\Rone/2)$이
+  상대오차 $<10^{-4}$로 성립함을 확인했다. 즉 gap은 우리가 쓴 수식과 정량적으로 일치한다.
+  \item \textbf{방법론적 함의.} ``더 정교해 보이는'' Many가 Real에 더 가깝지 않은 이유는,
+  Compressed$\to$Many의 차이(Jensen)는 Real-gap의 \emph{주원인이 아니기} 때문이다.
+  진짜 gap은 두 모델이 \emph{공유}하는 (i) 자식 독립 가정과 (ii) $q_2$ random-subset
+  heuristic, 그리고 (iii) bottom factor 배치에 있다. 모델 개선은 $\rho$(자식 상관)와
+  $\qsing$(특정 자식 생존)을 residual-dependent하게 다시 모델링하는 방향이어야 한다.
+\end{enumerate}
+
+\paragraph{재현.}
+모든 수치는 \texttt{experiments/run\_sweep.py}(Q1), 계측 바이너리
+\texttt{meet\_lwe\_matrix\_instr}와 \texttt{experiments/run\_decomp.py}(Q2/Q3),
+분석 \texttt{experiments/analyze\_\{q1,decomp\}.py}, 표 생성
+\texttt{experiments/make\_tables.py}로 재현된다. 원자료는
+\texttt{experiments/results/sweep\_*.csv}, \texttt{decomp\_*.csv}.
+
+\end{document}

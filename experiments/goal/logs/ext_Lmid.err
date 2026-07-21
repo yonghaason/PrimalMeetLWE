@@ -1,0 +1,8 @@
+[Lmid] q=12 r1=15 real=0.33 q2_emp=1.46261e-05 mean_N=0.497 beta=0.82 f_q=
+[Lmid] q=14 r1=14 real=0.302 q2_emp=9.31971e-06 mean_N=0.438 beta=0.855 f_q=
+[Lmid] q=16 r1=13 real=0.368 q2_emp=8.76682e-06 mean_N=0.53 beta=0.8955 f_q=
+[Lmid] q=20 r1=11 real=0.696 q2_emp=1.65837e-05 mean_N=1.409 beta=0.836 f_q=
+[Lmid] q=24 r1=10 real=0.702 q2_emp=1.38703e-05 mean_N=1.447 beta=0.8895 f_q=
+[Lmid] q=30 r1=9 real=0.646 q2_emp=1.0251e-05 mean_N=1.192 beta=0.865 f_q=
+[Lmid] q=36 r1=8 real=0.825 q2_emp=1.40644e-05 mean_N=1.904 beta=0.8885 f_q=
+[Lmid] DONE -> /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/extend_Lmid.csv

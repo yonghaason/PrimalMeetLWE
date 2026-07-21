@@ -1,0 +1,8 @@
+[A/h8w16] q=16.0 r1ov=8 r1act=8 real=1 comp=1 E[N]=43.3085 beta=0.7847
+[A/h8w16] q=16.0 r1ov=9 r1act=9 real=0.9995 comp=0.984893 E[N]=11.904 beta=0.706
+[A/h8w16] q=16.0 r1ov=10 r1act=10 real=0.9205 comp=0.653916 E[N]=3.1165 beta=0.828
+[A/h8w16] q=16.0 r1ov=11 r1act=11 real=0.471 comp=0.1917 E[N]=0.7645 beta=0.8343
+[A/h8w16] q=16.0 r1ov=12 r1act=12 real=0.14 comp=0.0412021 E[N]=0.1765 beta=0.8642
+[A/h8w16] q=16.0 r1ov=13 r1act=13 real=0.0265 comp=0.00749961 E[N]=0.0315 beta=0.8413
+[A/h8w16] q=16.0 r1ov=15 r1act=15 real=0.001 comp=0.000158922 E[N]=0.001 beta=0.9998
+[A/h8w16] DONE -> /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/scanA_h8w16.csv

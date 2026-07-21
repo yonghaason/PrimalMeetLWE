@@ -1,0 +1,4 @@
+[h8w16] q=10 r1=15 real=0.1524 comp=0.00310423 mean=0.2256 var/mean=1.02617 covsum=0.00590464
+[h8w16] q=16 r1=11 real=0.4722 comp=0.1917 mean=0.754 var/mean=1.00409 covsum=0.003084
+[h8w16] q=24 r1=8 real=0.8682 comp=0.825456 mean=2.445 var/mean=1.06379 covsum=0.155975
+[h8w16] DONE -> /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/dist5_h8w16.csv , /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/pern5_h8w16.csv

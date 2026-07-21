@@ -1,0 +1,12 @@
+[h12] q=10 r1=12 comp=0.00330495 many=0.00133364 real=0.135 Ntop=0.205
+[h12] q=12 r1=10 comp=0.047892 many=0.0143021 real=0.275 Ntop=0.415
+[h12] q=14 r1=8 comp=0.371447 many=0.166989 real=0.615 Ntop=1.35
+[h12] q=16 r1=7 comp=0.620663 many=0.351098 real=0.735 Ntop=1.665
+[h12] q=18 r1=7 comp=0.443338 many=0.300146 real=0.49 Ntop=0.83
+[h12] q=20 r1=6 comp=0.727517 many=0.604279 real=0.74 Ntop=1.82
+[h12] q=24 r1=5 comp=0.865058 many=0.817454 real=0.865 Ntop=2.625
+[h12] q=28 r1=4 comp=0.982894 many=0.968643 real=0.965 Ntop=4.79
+[h12] q=34 r1=4 comp=0.868616 many=0.8427 real=0.86 Ntop=2.315
+[h12] q=42 r1=3 comp=0.991729 many=0.986233 real=0.985 Ntop=5.54
+[h12] q=50 r1=3 comp=0.94764 many=0.937188 real=0.93 Ntop=3.175
+[h12] DONE -> /home/yongha/PrimalMeetLWE/experiments/results/sweep_h12.csv

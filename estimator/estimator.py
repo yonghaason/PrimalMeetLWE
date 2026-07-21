@@ -129,9 +129,22 @@ def attach_model_estimates(best, n, q, stddev, w, m_, t):
         p_rep_mean_1 * p_adm_1 * p_hash_1 * mean_p_lv_2to1 * tilted_p_lv_2to1
     )
 
+    # --- Thinned-Poisson model (added; existing models above unchanged) ----------------
+    # Validated empirically (experiments/goal/REPORT.md): Real ~ 1 - exp(-beta * E[N_top]),
+    # beta ~ 0.8 (per-class bottom success), N_top ~ Poisson. Here E[N_top] uses the MODEL's
+    # closed form (R1/2)*q2_model^2; NOTE this model E[N_top] is known to OVER-estimate the
+    # true E[N_top] (60-6000x at small params), so this column is OPTIMISTIC for the attacker
+    # (=> a conservative/low security bound). The validated fit used the *empirical* E[N_top].
+    THINNED_BETA = 0.85
+    model_E_ntop = level1_pair_count * (mean_p_lv_2to1 ** 2)
+    p_suc_thinned = 1.0 - exp(-THINNED_BETA * model_E_ntop)   # = 1 - exp(-beta*E[Ntop])
+
     guess['log_p_suc_original_model'] = round(Log2(p_suc_original), 2)
     guess['log_p_suc_many_witness_model'] = round(Log2(p_suc_many), 2)
     guess['log_p_suc_posterior_tilted_model'] = round(Log2(p_suc_posterior), 2)
+    guess['log_p_suc_thinned_model'] = round(Log2(p_suc_thinned), 2) if p_suc_thinned > 0 else None
+    guess['thinned_beta'] = THINNED_BETA
+    guess['model_E_ntop'] = model_E_ntop
 
 def cost_d(d, n, q, stddev, w, m_, t, param_specified):
 

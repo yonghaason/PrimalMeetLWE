@@ -1,0 +1,9 @@
+[baseline] q=10 r1=14 real=0.1026 comp=0.00214433 mean=0.1478 var/mean=1.0227 covsum=0.00335516
+[baseline] q=12 r1=12 real=0.2692 comp=0.0279787 mean=0.3868 var/mean=1.02995 covsum=0.0115858
+[baseline] q=16 r1=9 real=0.7688 comp=0.479722 mean=1.8806 var/mean=1.07324 covsum=0.137744
+[baseline] q=20 r1=8 real=0.6752 comp=0.592766 mean=1.3942 var/mean=1.06642 covsum=0.0926064
+[baseline] q=24 r1=7 real=0.7592 comp=0.719307 mean=1.7084 var/mean=1.01017 covsum=0.0173694
+[baseline] q=28 r1=6 real=0.916 comp=0.913444 mean=3.0908 var/mean=1.05505 covsum=0.170155
+[baseline] q=34 r1=5 real=0.9852 comp=0.988712 mean=5.257 var/mean=1.1158 covsum=0.608751
+[baseline] q=50 r1=4 real=0.9918 comp=0.993531 mean=5.6554 var/mean=1.05928 covsum=0.335251
+[baseline] DONE -> /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/dist5_baseline.csv , /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/pern5_baseline.csv

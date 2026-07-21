@@ -1,0 +1,12 @@
+[w2hi] q=10 prod=0.212948 AH_unc=0.401335 AH_top=0.721358 union=0.772795 fit=0.762 n_top=588
+[w2hi] q=12 prod=0.271502 AH_unc=0.45983 AH_top=0.755447 union=0.81267 fit=0.812 n_top=1722
+[w2hi] q=14 prod=0.285133 AH_unc=0.497035 AH_top=0.771026 union=0.84452 fit=0.837 n_top=1616
+[w2hi] q=16 prod=0.354216 AH_unc=0.534564 AH_top=0.729008 union=0.802055 fit=0.794 n_top=7414
+[w2hi] q=18 prod=0.364937 AH_unc=0.568223 AH_top=0.751919 union=0.82482 fit=0.818 n_top=3050
+[w2hi] q=20 prod=0.413117 AH_unc=0.598449 AH_top=0.762896 union=0.833386 fit=0.829 n_top=5692
+[w2hi] q=24 prod=0.441416 AH_unc=0.628484 AH_top=0.755126 union=0.836724 fit=0.842 n_top=6826
+[w2hi] q=28 prod=0.487131 AH_unc=0.657414 AH_top=0.757318 union=0.842347 fit=0.821 n_top=11958
+[w2hi] q=34 prod=0.546023 AH_unc=0.698028 AH_top=0.771439 union=0.856154 fit=0.890 n_top=20730
+[w2hi] q=42 prod=0.559305 AH_unc=0.73015 AH_top=0.78693 union=0.87383 fit=0.868 n_top=7522
+[w2hi] q=50 prod=0.610122 AH_unc=0.750313 AH_top=0.794035 union=0.884194 fit=0.902 n_top=22168
+[w2hi] DONE -> /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/bottom_w2hi.csv

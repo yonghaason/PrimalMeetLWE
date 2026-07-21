@@ -1,0 +1,72 @@
+[d24] q=10 r1=13 real=0.242 comp=0.00645109 mean=0.381 var/mean=1.0127 covsum=0.004839
+[d24] q=12 r1=12 real=0.21 comp=0.0196676 mean=0.274 var/mean=0.948628 covsum=-0.014076
+[d24] q=14 r1=10 real=0.577 comp=0.219933 mean=1.0445 var/mean=1.00002 covsum=1.975e-05
+[d24] q=16 r1=9 real=0.651 comp=0.367048 mean=1.33 var/mean=1.07376 covsum=0.0981
+[d24] q=18 r1=8 real=0.7865 comp=0.691888 mean=2.038 var/mean=1.10332 covsum=0.210556
+[d24] q=20 r1=8 real=0.54 comp=0.466791 mean=0.99 var/mean=1.06859 covsum=0.0679
+[d24] q=24 r1=7 real=0.64 comp=0.589069 mean=1.2335 var/mean=1.03768 covsum=0.0464777
+[d24] q=28 r1=6 real=0.8485 comp=0.81965 mean=2.2445 var/mean=1.01035 covsum=0.0232197
+[d24] q=34 r1=5 real=0.9565 comp=0.956664 mean=3.881 var/mean=1.03809 covsum=0.147839
+[d24] q=42 r1=4 real=0.9975 comp=0.999057 mean=8.0505 var/mean=1.12328 covsum=0.99245
+[d24] q=50 r1=4 real=0.9645 comp=0.970649 mean=3.9905 var/mean=1.06288 covsum=0.25091
+[d24] DONE -> /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/dist_d24.csv , /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/pern_d24.csv
+[d36] q=10 r1=14 real=0.133 comp=0.002787 mean=0.1925 var/mean=1.03088 covsum=0.00594375
+[d36] q=12 r1=12 real=0.33 comp=0.036222 mean=0.481 var/mean=1.02836 covsum=0.013639
+[d36] q=14 r1=11 real=0.3255 comp=0.0849345 mean=0.4885 var/mean=1.05398 covsum=0.0263678
+[d36] q=16 r1=10 real=0.4145 comp=0.193448 mean=0.652 var/mean=1.03972 covsum=0.025896
+[d36] q=18 r1=9 real=0.5675 comp=0.387968 mean=0.9905 var/mean=1.0201 covsum=0.0199097
+[d36] q=20 r1=8 real=0.7655 comp=0.688993 mean=1.8165 var/mean=1.11469 covsum=0.208328
+[d36] q=24 r1=7 real=0.823 comp=0.808278 mean=2.1945 var/mean=1.12357 covsum=0.27117
+[d36] q=28 r1=6 real=0.9625 comp=0.958462 mean=3.984 var/mean=1.13297 covsum=0.529744
+[d36] q=34 r1=5 real=0.992 comp=0.99706 mean=6.8935 var/mean=1.08206 covsum=0.565658
+[d36] q=42 r1=5 real=0.8805 comp=0.882428 mean=2.525 var/mean=1.04213 covsum=0.106375
+[d36] q=50 r1=4 real=0.998 comp=0.998574 mean=7.405 var/mean=1.02444 covsum=0.180975
+[d36] DONE -> /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/dist_d36.csv , /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/pern_d36.csv
+[h12] q=10 r1=12 real=0.0995 comp=0.00325837 mean=0.1645 var/mean=1.03611 covsum=0.00593975
+[h12] q=12 r1=10 real=0.2875 comp=0.0470532 mean=0.447 var/mean=1.07425 covsum=0.033191
+[h12] q=14 r1=8 real=0.6705 comp=0.370622 mean=1.4705 var/mean=1.08611 covsum=0.12663
+[h12] q=16 r1=7 real=0.7835 comp=0.620596 mean=2.0015 var/mean=1.09193 covsum=0.183998
+[h12] q=18 r1=7 real=0.54 comp=0.442618 mean=0.9805 var/mean=1.06692 covsum=0.0656197
+[h12] q=20 r1=6 real=0.7615 comp=0.72816 mean=1.822 var/mean=1.05451 covsum=0.099316
+[h12] q=24 r1=5 real=0.853 comp=0.864939 mean=2.514 var/mean=1.06794 covsum=0.170804
+[h12] q=28 r1=4 real=0.9795 comp=0.982781 mean=4.857 var/mean=1.0555 covsum=0.269551
+[h12] q=34 r1=4 real=0.862 comp=0.868287 mean=2.365 var/mean=0.999482 covsum=-0.001225
+[h12] q=42 r1=3 real=0.991 comp=0.991683 mean=5.549 var/mean=1.10247 covsum=0.568599
+[h12] q=50 r1=3 real=0.9355 comp=0.947469 mean=3.289 var/mean=1.04879 covsum=0.160479
+[h12] DONE -> /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/dist_h12.csv , /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/pern_h12.csv
+[m25] q=10 r1=14 real=0.1055 comp=0.00209527 mean=0.1395 var/mean=0.95369 covsum=-0.00646025
+[m25] q=12 r1=12 real=0.2645 comp=0.0286968 mean=0.3735 var/mean=1.02007 covsum=0.00749775
+[m25] q=14 r1=11 real=0.2695 comp=0.0678655 mean=0.3735 var/mean=1.00669 covsum=0.00249775
+[m25] q=16 r1=9 real=0.774 comp=0.501702 mean=1.824 var/mean=1.08609 covsum=0.157024
+[m25] q=18 r1=9 real=0.474 comp=0.330904 mean=0.759 var/mean=1.05523 covsum=0.041919
+[m25] q=20 r1=8 real=0.698 comp=0.589893 mean=1.3965 var/mean=0.988391 covsum=-0.0162123
+[m25] q=24 r1=7 real=0.787 comp=0.744518 mean=1.764 var/mean=0.994503 covsum=-0.009696
+[m25] q=28 r1=6 real=0.9195 comp=0.916895 mean=3.1015 var/mean=1.04407 covsum=0.136698
+[m25] q=34 r1=5 real=0.992 comp=0.990144 mean=5.3145 var/mean=1.06192 covsum=0.32909
+[m25] q=42 r1=5 real=0.8075 comp=0.816144 mean=1.911 var/mean=1.03458 covsum=0.066079
+[m25] q=50 r1=4 real=0.9955 comp=0.994527 mean=5.5865 var/mean=1.01021 covsum=0.0570177
+[m25] DONE -> /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/dist_m25.csv , /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/pern_m25.csv
+[m40] q=10 r1=14 real=0.095 comp=0.00195422 mean=0.1465 var/mean=1.07876 covsum=0.0115378
+[m40] q=12 r1=12 real=0.2655 comp=0.0256655 mean=0.3875 var/mean=1.0125 covsum=0.00484375
+[m40] q=14 r1=11 real=0.253 comp=0.0639097 mean=0.369 var/mean=1.04292 covsum=0.015839
+[m40] q=16 r1=9 real=0.7515 comp=0.468748 mean=1.89 var/mean=1.10577 covsum=0.1999
+[m40] q=18 r1=9 real=0.4585 comp=0.295181 mean=0.7545 var/mean=0.963857 covsum=-0.0272702
+[m40] q=20 r1=8 real=0.685 comp=0.569968 mean=1.462 var/mean=1.04621 covsum=0.067556
+[m40] q=24 r1=7 real=0.7635 comp=0.709716 mean=1.7575 var/mean=0.992144 covsum=-0.0138063
+[m40] q=28 r1=6 real=0.924 comp=0.908289 mean=3.1385 var/mean=1.05411 covsum=0.169818
+[m40] q=34 r1=5 real=0.9875 comp=0.986551 mean=5.3355 var/mean=1.09773 covsum=0.52144
+[m40] q=42 r1=5 real=0.817 comp=0.795078 mean=1.955 var/mean=1.05728 covsum=0.111975
+[m40] q=50 r1=4 real=0.9915 comp=0.992447 mean=5.644 var/mean=1.01528 covsum=0.086264
+[m40] DONE -> /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/dist_m40.csv , /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/pern_m40.csv
+[w2hi] q=10 r1=14 real=0.105 comp=0.00213978 mean=0.147 var/mean=1.02307 covsum=0.003391
+[w2hi] q=12 r1=12 real=0.2925 comp=0.0278162 mean=0.4305 var/mean=1.0062 covsum=0.00266975
+[w2hi] q=14 r1=11 real=0.28 comp=0.0652488 mean=0.404 var/mean=1.096 covsum=0.038784
+[w2hi] q=16 r1=9 real=0.775 comp=0.473516 mean=1.8535 var/mean=1.00083 covsum=0.00153775
+[w2hi] q=18 r1=9 real=0.4575 comp=0.308734 mean=0.7625 var/mean=1.04406 covsum=0.0335938
+[w2hi] q=20 r1=8 real=0.694 comp=0.583581 mean=1.423 var/mean=1.0134 covsum=0.019071
+[w2hi] q=24 r1=7 real=0.756 comp=0.709883 mean=1.7065 var/mean=1.02687 covsum=0.0458578
+[w2hi] q=28 r1=6 real=0.909 comp=0.908035 mean=2.9895 var/mean=1.03241 covsum=0.0968898
+[w2hi] q=34 r1=5 real=0.9895 comp=0.987518 mean=5.1825 var/mean=1.10472 covsum=0.542694
+[w2hi] q=42 r1=5 real=0.8045 comp=0.80032 mean=1.8805 var/mean=1.01527 covsum=0.0287197
+[w2hi] q=50 r1=4 real=0.9935 comp=0.992885 mean=5.542 var/mean=1.03126 covsum=0.173236
+[w2hi] DONE -> /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/dist_w2hi.csv , /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/pern_w2hi.csv

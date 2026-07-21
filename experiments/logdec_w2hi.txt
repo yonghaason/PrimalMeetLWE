@@ -1,0 +1,32 @@
+[w2hi] q=10 r1=14 comp=0.00213978 many=0.000635284 real=0.0866667 modelNtop=9.83668 empNtop=0.13 q2m=0.0441783 q2e=0.000387897 rho=0.0664962
+[w2hi] q=12 r1=12 comp=0.0278162 many=0.00606863 real=0.336667 modelNtop=74.5101 empNtop=0.48 q2m=0.121588 q2e=0.000595238 rho=0.16
+[w2hi] q=14 r1=11 comp=0.0652488 many=0.0203101 real=0.31 modelNtop=297.427 empNtop=0.456667 q2m=0.242926 q2e=0.000450066 rho=0.201323
+[w2hi] q=16 no ScanSummary
+         -,    10080,        -
+lv 1:     6,    9,    6,    12,      5,  0.591827,  0.280863,  0.999971,      960,  85059.7
+lv 2:     4,    -,    -,    12,      -,  0.591827,         -,         -,        -,    24511
+
+---------- p_suc Estimates ----------
+* p_suc by original (single-witness) model: 0.0294603
+* p_suc by compressed many-witness model: 0.473516
+* p_suc by many-witness model: 0.184722
+
+
+[w2hi] q=18 r1=9 comp=0.308734 many=0.171313 real=0.506667 modelNtop=1282.6 empNtop=0.83 q2m=0.504465 q2e=0.000575066 rho=0.286371
+[w2hi] q=20 r1=8 comp=0.583581 many=0.412265 real=0.69 modelNtop=1848.84 empNtop=1.33 q2m=0.605668 q2e=0.000907407 rho=0.290816
+[w2hi] q=24 r1=7 comp=0.709883 many=0.624299 real=0.73 modelNtop=2602.82 empNtop=1.65667 q2m=0.718633 q2e=0.000911706 rho=0.360537
+[w2hi] q=28 r1=6 comp=0.908035 many=0.850487 real=0.91 modelNtop=3135.84 empNtop=3.01 q2m=0.78879 q2e=0.00144874 rho=0.412235
+[w2hi] q=34 r1=5 comp=0.987518 many=0.969243 real=0.986667 modelNtop=3512.2 empNtop=5.38333 q2m=0.834785 q2e=0.00225463 rho=0.473746
+[w2hi] q=42 r1=5 comp=0.80032 many=0.762279 real=0.803333 modelNtop=3668.17 empNtop=1.96 q2m=0.853119 q2e=0.000814153 rho=0.47766
+[w2hi] q=50 no ScanSummary
+,         -,    10080,        -
+lv 1:     6,    4,    6,    12,      6,  0.883808,  0.807137,  0.999997,      960,  70206.2
+lv 2:     4,    -,    -,    12,      -,  0.883808,         -,         -,        -,    24511
+
+---------- p_suc Estimates ----------
+* p_suc by original (single-witness) model: 0.318911
+* p_suc by compressed many-witness model: 0.992885
+* p_suc by many-witness model: 0.985733
+
+
+[w2hi] DONE -> /home/yongha/PrimalMeetLWE/experiments/results/decomp_w2hi.csv

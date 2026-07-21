@@ -1,0 +1,12 @@
+[h8w16] q=10 prod=0.202203 AH_unc=0.411661 AH_top=0.711708 union=0.751052 fit=0.749 n_top=930
+[h8w16] q=12 prod=0.228966 AH_unc=0.45697 AH_top=0.764406 union=0.832026 fit=0.837 n_top=2502
+[h8w16] q=14 prod=0.271623 AH_unc=0.508929 AH_top=0.778172 union=0.84364 fit=0.853 n_top=2334
+[h8w16] q=16 prod=0.293232 AH_unc=0.539489 AH_top=0.763157 union=0.834877 fit=0.834 n_top=3058
+[h8w16] q=18 prod=0.347964 AH_unc=0.580452 AH_top=0.78671 union=0.848968 fit=0.849 n_top=4518
+[h8w16] q=20 prod=0.364182 AH_unc=0.593068 AH_top=0.769522 union=0.846671 fit=0.845 n_top=8554
+[h8w16] q=24 prod=0.421237 AH_unc=0.639351 AH_top=0.779287 union=0.853439 fit=0.866 n_top=9850
+[h8w16] q=28 prod=0.469444 AH_unc=0.672681 AH_top=0.786607 union=0.861799 fit=0.856 n_top=16294
+[h8w16] q=34 prod=0.497363 AH_unc=0.692748 AH_top=0.779912 union=0.869076 fit=0.832 n_top=26382
+[h8w16] q=42 prod=0.508143 AH_unc=0.72397 AH_top=0.801027 union=0.892957 fit=0.895 n_top=7636
+[h8w16] q=50 prod=0.563385 AH_unc=0.747777 AH_top=0.802701 union=0.894801 fit=0.902 n_top=21302
+[h8w16] DONE -> /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/bottom_h8w16.csv

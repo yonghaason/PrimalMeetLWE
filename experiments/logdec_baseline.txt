@@ -1,0 +1,12 @@
+[baseline] q=10 r1=14 comp=0.00214433 many=0.000636323 real=0.106667 modelNtop=9.85764 empNtop=0.16 q2m=0.0442253 q2e=0.000367063 rho=0.0864865
+[baseline] q=12 r1=12 comp=0.0279787 many=0.00609065 real=0.29 modelNtop=74.9529 empNtop=0.39 q2m=0.121949 q2e=0.000562831 rho=0.137485
+[baseline] q=14 r1=11 comp=0.0659925 many=0.020467 real=0.296667 modelNtop=300.971 empNtop=0.416667 q2m=0.24437 q2e=0.00042295 rho=0.195465
+[baseline] q=16 r1=9 comp=0.479722 many=0.186592 real=0.79 modelNtop=792.152 empNtop=1.91667 q2m=0.396451 q2e=0.00148512 rho=0.256068
+[baseline] q=18 r1=9 comp=0.314527 many=0.173971 real=0.496667 modelNtop=1313.69 empNtop=0.813333 q2m=0.510543 q2e=0.000584656 rho=0.276018
+[baseline] q=20 r1=8 comp=0.592766 many=0.418465 real=0.686667 modelNtop=1901.25 empNtop=1.39667 q2m=0.614193 q2e=0.000915013 rho=0.302855
+[baseline] q=24 r1=7 comp=0.719307 many=0.632824 real=0.75 modelNtop=2685.47 empNtop=1.64667 q2m=0.729954 q2e=0.000921296 rho=0.35463
+[baseline] q=28 r1=6 comp=0.913444 many=0.856819 real=0.92 modelNtop=3238.21 empNtop=3.05333 q2m=0.801562 q2e=0.00145403 rho=0.416648
+[baseline] q=34 r1=5 comp=0.988712 many=0.971407 real=0.983333 modelNtop=3625.59 empNtop=5.40667 q2m=0.848153 q2e=0.00227381 rho=0.471786
+[baseline] q=42 r1=5 comp=0.807307 many=0.76956 real=0.8 modelNtop=3784.89 empNtop=1.98 q2m=0.866585 q2e=0.000823413 rho=0.477108
+[baseline] q=50 r1=4 comp=0.993531 many=0.986823 real=0.993333 modelNtop=4045.99 empNtop=5.84333 q2m=0.895978 q2e=0.00217758 rho=0.532422
+[baseline] DONE -> /home/yongha/PrimalMeetLWE/experiments/results/decomp_baseline.csv

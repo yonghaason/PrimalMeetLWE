@@ -1,0 +1,8 @@
+[L1] q=12 r1=15 real=0.473 q2_emp=1.39111e-05 mean_N=0.722 beta=0.876 f_q=
+[L1] q=14 r1=14 real=0.399 q2_emp=8.73674e-06 mean_N=0.592 beta=0.86 f_q=
+[L1] q=16 r1=13 real=0.454 q2_emp=8.12547e-06 mean_N=0.746 beta=0.8275 f_q=
+[L1] q=20 r1=11 real=0.809 q2_emp=1.54944e-05 mean_N=1.95 beta=0.8475 f_q=
+[L1] q=24 r1=10 real=0.792 q2_emp=1.29398e-05 mean_N=1.902 beta=0.8395 f_q=
+[L1] q=30 r1=9 real=0.756 q2_emp=9.33442e-06 mean_N=1.661 beta=0.861 f_q=2.792
+[L1] q=36 r1=8 real=0.886 q2_emp=1.26921e-05 mean_N=2.527 beta=0.831 f_q=
+[L1] DONE -> /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/extend_L1.csv

@@ -1,0 +1,12 @@
+[tiny] q=10 r1=9 real=0.1445 comp=0.00789411 mean=0.2615 var/mean=1.09414 covsum=0.0246177
+[tiny] q=12 r1=7 real=0.3295 comp=0.110174 mean=0.6195 var/mean=1.14402 covsum=0.0892197
+[tiny] q=14 r1=6 real=0.4065 comp=0.266458 mean=0.754 var/mean=1.11337 covsum=0.085484
+[tiny] q=16 r1=5 real=0.528 comp=0.487078 mean=1.1115 var/mean=1.09138 covsum=0.101568
+[tiny] q=18 r1=4 real=0.717 comp=0.768401 mean=1.7825 var/mean=1.07444 covsum=0.132694
+[tiny] q=20 r1=3 real=0.8965 comp=0.939712 mean=3.375 var/mean=1.04989 covsum=0.168375
+[tiny] q=24 r1=3 real=0.7715 comp=0.828471 mean=2.0205 var/mean=1.02899 covsum=0.0585797
+[tiny] q=28 r1=2 real=0.9545 comp=0.979168 mean=4.378 var/mean=0.966678 covsum=-0.145884
+[tiny] q=34 r1=2 real=0.894 comp=0.932801 mean=3.042 var/mean=0.990216 covsum=-0.029764
+[tiny] q=42 r1=2 real=0.8045 comp=0.837911 mean=2.02 var/mean=1.00228 covsum=0.0046
+[tiny] q=50 r1=1 real=0.988 comp=0.999174 mean=7.3085 var/mean=0.883126 covsum=-0.854172
+[tiny] DONE -> /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/dist_tiny.csv , /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/pern_tiny.csv

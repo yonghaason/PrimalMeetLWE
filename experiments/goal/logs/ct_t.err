@@ -1,0 +1,12 @@
+[tiny] q=10 tgtX=0.0535781 randX=0.0528125 modelX=0.0767725 tgtsurv=0.0361406 randsurv=0.0357188
+[tiny] q=12 tgtX=0.0875625 randX=0.085375 modelX=0.267517 tgtsurv=0.053875 randsurv=0.0528438
+[tiny] q=14 tgtX=0.08975 randX=0.0890937 modelX=0.520597 tgtsurv=0.051625 randsurv=0.0510625
+[tiny] q=16 tgtX=0.112828 randX=0.117469 modelX=0.849977 tgtsurv=0.0604688 randsurv=0.0607813
+[tiny] q=18 tgtX=0.171906 randX=0.171906 modelX=1.31045 tgtsurv=0.0854687 randsurv=0.0844687
+[tiny] q=20 tgtX=0.303109 randX=0.308437 modelX=1.71285 tgtsurv=0.136406 randsurv=0.137781
+[tiny] q=24 tgtX=0.180891 randX=0.187219 modelX=1.92746 tgtsurv=0.0805312 randsurv=0.0815312
+[tiny] q=28 tgtX=0.387969 randX=0.389719 modelX=2.33787 tgtsurv=0.154922 randsurv=0.153219
+[tiny] q=34 tgtX=0.272844 randX=0.274813 modelX=2.42501 tgtsurv=0.106391 randsurv=0.105844
+[tiny] q=42 tgtX=0.186375 randX=0.19 modelX=2.51862 tgtsurv=0.0706875 randsurv=0.0713125
+[tiny] q=50 tgtX=0.658188 randX=0.661062 modelX=2.73835 tgtsurv=0.232828 randsurv=0.235063
+[tiny] DONE -> /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/childtype_tiny.csv

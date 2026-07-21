@@ -1,0 +1,675 @@
+\documentclass[11pt]{article}
+
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{kotex}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{tcolorbox}
+
+\definecolor{boxgray}{RGB}{247,247,247}
+\definecolor{deepblue}{RGB}{20,70,130}
+\definecolor{oldred}{RGB}{252,235,235}
+\definecolor{newgreen}{RGB}{233,246,236}
+\definecolor{whyblue}{RGB}{232,242,252}
+\hypersetup{colorlinks=true, linkcolor=deepblue, urlcolor=deepblue}
+\setlist[itemize]{leftmargin=1.5em}
+\setlist[enumerate]{leftmargin=1.5em}
+\newtcolorbox{summarybox}{colback=boxgray, colframe=black!15, boxrule=0.5pt, arc=2pt,
+  left=7pt, right=7pt, top=7pt, bottom=7pt}
+\newtcolorbox{oldmodelbox}{colback=oldred, colframe=red!40, boxrule=0.9pt, arc=2pt,
+  left=7pt, right=7pt, top=7pt, bottom=7pt}
+\newtcolorbox{newmodelbox}{colback=newgreen, colframe=green!45!black!40, boxrule=0.9pt, arc=2pt,
+  left=7pt, right=7pt, top=7pt, bottom=7pt}
+\newtcolorbox{whybox}{colback=whyblue, colframe=deepblue!35, boxrule=0.6pt, arc=2pt,
+  left=7pt, right=7pt, top=6pt, bottom=6pt}
+
+% ---- poisson_model.tex 표기 ----
+\newcommand{\padm}{p_{\mathrm{adm}}}
+\newcommand{\pncf}{p_{\mathrm{ncf}}}
+\newcommand{\phash}{p_{\mathrm{hash}}}
+\newcommand{\Psuc}{p_{\mathrm{suc}}}
+\newcommand{\Nsurv}{N_{\mathrm{surv}}}
+\newcommand{\Sone}{\tilde S_1}
+\newcommand{\Rlsh}{R_{\mathrm{lsh}}}
+\newcommand{\pc}{p_{c}}
+\newcommand{\PBs}{P(B^*)}
+
+\title{\textbf{Equation~(14)의 수식화와 수정}}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{summarybox}
+\noindent\textbf{핵심.} bottom 복구확률 $\pncf^{(1)}$의 근원은 논문 \textbf{Eq.~(14)}로,
+poisson 표기로 $\pncf^{(1)}=\padm^{(1)}\cdot\phash^{(1)}$이다. 이를 Eq.~(7)까지 풀면
+\emph{같은 오차 $e$의 세 감소함수를 각각 따로 평균낸 뒤 곱한} 형태
+$\mathbb{E}_e[\alpha]\cdot\mathbb{E}_e[\nu]\cdot\mathbb{E}_e[\eta]$가 된다. 이것이 세 이유(따로 평균=독립,
+무조건부, 단일 방향)로 실측을 2배 과소추정한다. 바꿔야 할 형태는 \emph{하나의 결합 조건부 기댓값}
+$\pncf^{(1)}=\mathbb{E}_{e\mid\mathrm{top}}\!\bigl[1-(1-g(e))^2\bigr]$, $g(e)=\alpha(e)\nu(e)\eta(e)$.
+99점에서 평균오차 $0.013$로 실측과 일치. 나아가 $\pncf^{(1)}$의 \textbf{증명 가능한 tight 하한}(\S\ref{sec:fix},
+Harris/FKG)과 $\mathbb{E}[\Nsurv]$의 \textbf{fitting 없는 보정}($10^{12}\!\to\!O(10)$, \S\ref{sec:ensurv})까지 다룬다.
+\end{summarybox}
+
+\noindent\textbf{문서 구성.}
+\S\ref{sec:changelog} 변경 이력 ·
+\S\ref{sec:notation} 표기(poisson\_model 기준) ·
+\S\ref{sec:eq14}--\ref{sec:fix} 논문 Eq.~(14)의 세 결함과 수정, tight 하한 ·
+\S\ref{sec:closedform} 완전 닫힌형($\operatorname{erf}\cdot\exp$) ·
+\S\ref{sec:ensurv} $\mathbb{E}[\Nsurv]$(박스 확률) ·
+\S\ref{sec:valid} 검증·bit-security ·
+\S\ref{sec:caveats} 정직한 한계 · 부록: 용어.
+
+\section{변경 이력: $\mathbb{E}[\Nsurv]$·$\pncf^{(1)}$ 계산 방법 질문 이후}\label{sec:changelog}
+독자가 ``$\mathbb{E}[\Nsurv]$와 $\pncf^{(1)}=\mathbb{E}_{e\mid\mathrm{top}}[1-(1-g(e))^2]$를 어떻게 계산했나''를
+물은 이후 추가·수정된 부분(\textbf{굵게}가 새 결과):
+\begin{center}\small
+\begin{tabular}{p{2.3cm} p{5.1cm} p{6.4cm}}
+\toprule
+항목 & 이전 & 지금 (변경/추가)\\
+\midrule
+$\mathbb{E}[\Nsurv]$ & thinned 재구성 $(R_1/2)q_2^2\approx10^{12}$ 사용 (박스 누락) &
+  \textbf{원래 \texttt{p\_suc\_many}가 이미 박스를 포함함을 확인}(\S\ref{sec:ensurv}) --- 박스는 thinned
+  재구성에서 빠진 것; 복원하면 $\frac{R_1}{2}\Pr[\mathrm{box}(s_1)]\rho\approx O(10)$. \emph{원래 코드를 그대로
+  쓰면 됨}\\
+$\pncf^{(1)}{=}\mathbb{E}_{e\mid\mathrm{top}}[1-(1-g)^2]$ $(0.82)$ & ``측정값'' (fit인지 공식인지 불명시) &
+  \S\ref{sec:fix} \textbf{몬테카를로 실측}임을 명시 --- 실제 top 생존 쌍을 순회하며 $1-(1-A_dH_d)^2$를 평균
+  (fit·tilt 모델 아님); \textbf{tilt 닫힌형}(실험서 $\sim\!40\%$ 과대 $\Rightarrow$ 미검증);
+  \textbf{증명 가능한 tight 하한 $\mathbb{E}[1-(1-AH)^2]$}; \textbf{세 보정 통합 완전 닫힌형}(\S\ref{sec:closedform},
+  moment 전개, 불완전감마로 $\operatorname{erf}\cdot\exp$ 유한합; 하한은 그 $W{\equiv}1$ 특수경우)\\
+$c=10$ (\texttt{C\_lsh}) & 언급 없음 &
+  \textbf{$R_{\mathrm{lsh}}{=}\lceil c/p_{\mathrm{lsh}}\rceil$ 규명·스윕}: bit-security $\le1.4$ bit만 변화\\
+bit-security & ``$\Psuc$ 포화로 불변'' &
+  \textbf{둔감 아님}: joint$+$sym $\pncf$($W{\equiv}1$ 하한)$+$원래 박스 $\mathbb{E}[\Nsurv]+C_{\mathrm{proj}}$
+  스윕$+$미세-$d$ 재최적화 $\Rightarrow$ \textbf{$-1.8$--$-2.8$ bit}. 가짜 $\Psuc$ 페널티가 최적 $d$까지
+  오유도했음을 확인(§\ref{sec:valid})\\
+정직성 & --- & \textbf{\S\ref{sec:caveats} [정확]/[측정]/[가정]/[모호]/[범위] 태그}로 모든 한계 명시\\
+\bottomrule
+\end{tabular}
+\end{center}
+요컨대: 두 양 모두 \emph{계산 방법을 명시}했고, $\mathbb{E}[\Nsurv]$는 fitting 없는 공식으로 바로잡았으며,
+$\pncf^{(1)}$은 exact 닫힌형은 미검증이나 \emph{증명 가능한 tight 하한}을 확보했다.
+
+\section{표기}\label{sec:notation}
+표기는 \texttt{poisson\_model.tex}를 따른다. target $s$의 lv-1 rep pair $(s_1,s_2)$, $s=s_1-s_2$;
+$(s_1,s_2)$와 $(-s_2,-s_1)$는 같은 $s$라 class는 $R_1/2$개. top 생존집합 $\Sone$. bottom residual
+$e=[Ms_1]-[Ms_2]=[Ms]$(실제 LWE 오차), $x=[Ms_1]_B$(투영 위치). 공격 성공확률
+$\Psuc\approx1-\exp(-\pncf^{(1)}\,\mathbb{E}[\Nsurv])$이고 $\pncf^{(1)}$(bottom 복구)이 본 문서 대상.
+
+\paragraph{논문$\leftrightarrow$poisson 표기 대응(정의 기준).}
+논문은 기호 $p_{\mathrm{ncf}}$를 LSH 파트에, 전체는 $p_{\mathrm{nc}}$로 쓰지만 poisson은 전체를
+$\pncf^{(1)}$로 쓴다. 이하 poisson 기준.
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+개념 & \textbf{poisson(기준)} & 논문\\
+\midrule
+bottom 복구 전체 & $\pncf^{(1)}$ & $p^{(1)}_{\mathrm{nc}}$ (Eq.~14)\\
+LSH 찾기 파트 & $\phash^{(1)}$ & $p_{\mathrm{ncf}}(\cdot)$ (Eq.~7)\\
+단일 해시 충돌 & $\pc(e)$ & $p_{\mathrm{lsh}}(Q,e,b)$ (Lemma 5)\\
+admissibility & $\padm^{(1)}$ & $p_{\mathrm{adm}}(Q;\chi)$ (Eq.~13/16)\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Eq.~(14): 논문은 어떻게 정의하는가}\label{sec:eq14}
+
+bottom NCF가 target 쌍을 복구하려면 \textbf{두 사건}이 필요하다(논문 \S6.2.1, Fig.~6):
+\begin{itemize}\setlength\itemsep{2pt}
+  \item \textbf{(a) 투영 생존:} $([Ms_1]_B,[Ms_2]_B)$가 $\PBs$ 안의 (좌표별) near-collision이다
+        --- 즉 mod $B$ wrap 없이 차이가 그대로 $e$로 남는다. 확률 $\padm^{(1)}$.
+  \item \textbf{(b) LSH-NCF가 찾음:} 그 near-collision을 실제로 같은 해시 버킷에서 발견한다(Theorem 6).
+        확률 $\phash^{(1)}$.
+\end{itemize}
+논문은 이를 곱으로 쓴다(Eq.~14; 논문 원표기 $p^{(1)}_{\mathrm{nc}}=p_{\mathrm{adm}}(\PBs;G_\sigma)\cdot
+p_{\mathrm{ncf}}(\PBs;G_\sigma,\ell^{(0)},b^{(1)}_{\mathrm{lsh}})$):
+\begin{equation}\tag{14}
+  \pncf^{(1)}=\underbrace{\padm^{(1)}}_{\text{(a)}}\cdot\underbrace{\phash^{(1)}}_{\text{(b)}}.
+\end{equation}
+그리고 (b)의 정의가 Eq.~(7)이다(논문 Prop.~6; 원표기 $p_{\mathrm{ncf}}(Q,\chi,\ell,b)$):
+\begin{equation}\tag{7}
+  \phash^{(1)}=\Pr_{e\leftarrow\chi}[\|e\|_\infty\le\ell^{(0)}]\cdot
+     \mathbb{E}_{e\leftarrow\chi}\!\bigl[1-(1-\pc(e))^{\Rlsh}\bigr],
+\end{equation}
+$\pc$는 단일 해시 충돌(Lemma 5): $\pc(e)=\prod_{j}(1-|e_j|/b_j)_+$.
+
+\paragraph{Eq.~(14)를 하나의 식으로 전개.}
+세 개의 per-$e$ 인자를 정의하면(각각 (a), (b)의 near-collision bound, (b)의 해시):
+\[
+  \alpha(e):=\Pr_{x\leftarrow\PBs}[x+e\in\PBs],\qquad
+  \nu(e):=\mathbf 1[\|e\|_\infty\le\ell^{(0)}],\qquad
+  \eta(e):=1-(1-\pc(e))^{\Rlsh},
+\]
+Eq.~(14)+(7)은 정확히
+\begin{equation}\label{eq:expand}
+  \boxed{\ \pncf^{(1)}
+   =\underbrace{\mathbb{E}_e[\alpha(e)]}_{\padm^{(1)}}\cdot
+    \underbrace{\mathbb{E}_e[\nu(e)]\cdot\mathbb{E}_e[\eta(e)]}_{\phash^{(1)}\,(\text{Eq.7})}\ }
+\end{equation}
+가 된다. \textbf{같은} 오차 $e$의 세 감소함수($\alpha,\nu,\eta$ 모두 $|e|$ 클수록 작아짐)를 \emph{각각 따로}
+평균내 곱한 것이다.
+
+\begin{whybox}
+\noindent\textbf{왜 이렇게 생겼나(간단).}
+\begin{itemize}\setlength\itemsep{1pt}
+  \item $\alpha(e)=\Pr_x[x+e\in\PBs]$: 한 원소 $x$가 박스 위 균일일 때 짝 $x+e$도 같은 박스 안(wrap 없음)일
+        확률 $=\padm^{(1)}$의 per-$e$ 값. 연속 가우시안 이상화로 닫힌형 Eq.~(13)
+        $\padm(I_b;G_\sigma)=\operatorname{erf}(X)+\frac{e^{-X^2}-1}{\sqrt\pi X}$, $X=b/(\sqrt2\sigma)$.
+        (실제 오차는 이산 가우시안이나 GS 길이가 커 연속으로 근사; 논문 Eq.~4.)
+  \item $\nu(e)$: NCF는 거리 $\le\ell^{(0)}$인 쌍만 수용(Def.~4).
+  \item $\eta(e)$: 좌표별 bin 경계가 간격 $|e_j|$에 안 걸릴 확률 $\prod_j(1-|e_j|/b_j)$(locality)를 $\Rlsh$번
+        반복한 값 $=\phash^{(1)}$의 per-$e$ 값(근접 bound 제외).
+  \item \textbf{왜 평균 $\mathbb{E}_e$:} 거리 $e$ 자체가 랜덤이다 --- 논문 Model 1이 특별 쌍의 거리를 $e\leftarrow G_\sigma$로
+        뽑는다. 그래서 전체 확률 $=\mathbb{E}_e[\text{조건부 확률}]$(전확률 법칙).
+\end{itemize}
+\end{whybox}
+
+\section{Eq.~(14)의 세 가지 구조적 결함}\label{sec:flaw}
+
+데이터 역산 $\hat\pncf^{(1)}\approx0.82$가 식~\eqref{eq:expand}의 값 $\approx0.43$의 \emph{약 2배}다.
+원인은 식~\eqref{eq:expand}의 구조 자체에 있다.
+
+\begin{enumerate}[label=\textbf{결함 \arabic*.}, leftmargin=3em]
+  \item \textbf{같은 $e$를 따로 평균냄(독립 가정).} $\mathbb{E}_e[\alpha]\mathbb{E}_e[\nu]\mathbb{E}_e[\eta]$는
+        세 인자가 독립일 때만 옳다. 그러나 셋 다 \emph{같은} $e$의 감소함수라 양의 상관이므로
+        $\mathbb{E}_e[\alpha\nu\eta]\ge\mathbb{E}_e[\alpha]\mathbb{E}_e[\nu]\mathbb{E}_e[\eta]$.\hfill($\times1.54$)
+  \item \textbf{무조건부 평균.} 우리가 쓰는 쌍은 이미 top을 통과($\Sone$)해 $e$가 작은 쪽으로 치우쳤는데,
+        Eq.~(14)는 전체 $G_\sigma$ 위에서 평균한다. 조건부로: $\mathbb{E}_{e\mid\mathrm{top}}[\cdots]$.\hfill($\times1.28$)
+  \item \textbf{단일 방향.} $(s_1,s_2)$와 $(-s_2,-s_1)$는 같은 $e$를 준다. $\alpha,\nu$는 부호대칭이라 \emph{공유},
+        해시 $\eta$만 버킷 정렬이 달라 두 번 시도 --- class 성공은 union.\hfill($\times1.10$)
+\end{enumerate}
+
+\section{이렇게 바꿔야 한다}\label{sec:fix}
+
+\begin{newmodelbox}
+\noindent\textbf{수정 식.} 세 인자를 하나의 per-pair 성공 $g(e):=\alpha(e)\,\nu(e)\,\eta(e)$로 묶고,
+\emph{top 통과} 오차 위에서 \emph{결합} 평균한 뒤 대칭 두 방향을 union한다:
+\begin{equation}\label{eq:new}
+  \boxed{\ \pncf^{(1)}=\mathbb{E}_{e\,\mid\,\mathrm{top}}\Bigl[\,1-\bigl(1-g(e)\bigr)^2\Bigr]\ }
+\end{equation}
+\end{newmodelbox}
+
+\paragraph{왜 이 형태가 옳은가(설득).}
+\begin{itemize}\setlength\itemsep{2pt}
+  \item \textbf{결합 평균:} bottom 성공은 한 쌍에서 $\alpha,\nu,\eta$가 \emph{동시에} 성립해야 한다.
+        한 사건의 확률은 $\mathbb{E}_e[\alpha(e)\nu(e)\eta(e)]$이지 세 평균의 곱이 아니다(전확률 법칙을
+        \emph{같은} $e$에 적용).
+  \item \textbf{top 조건부:} $\Psuc$에 들어가는 $\Nsurv$는 top 생존 쌍의 수이므로, 뒤이은 bottom 확률은
+        반드시 \emph{top을 통과한} $e$의 분포에서 재야 한다.
+  \item \textbf{대칭 union:} class는 두 부호 방향을 갖고 $\alpha,\nu$(박스·근접)는 부호대칭이라 공유되며
+        해시만 두 번 시도된다. $\alpha,\nu\in\{0,1\}$(per-instance)이라
+        $1-(1-g)^2=\alpha\nu\,(1-(1-\eta)^2)$, 즉 ``박스·근접은 공유, 해시만 union''을 정확히 인코딩한다.
+\end{itemize}
+
+\paragraph{세 결함을 순서대로 고치면 실측과 만난다.}
+아래는 9개 파라미터 전부(99점)에서 계산한 결과의 평균이며, 개별 config들도 모두 비슷한 사다리를 준다
+(\S\ref{sec:valid}).
+\begin{center}\small
+\begin{tabular}{lccc}
+\toprule
+ & 식 & 값(99점 평균) & 배율\\
+\midrule
+Eq.~(14) & $\mathbb{E}_e[\alpha]\,\mathbb{E}_e[\nu]\,\mathbb{E}_e[\eta]$ & $0.43$ & ---\\
+\;+\,결함 1 & $\mathbb{E}_e[g(e)]$ & $0.59$ & $\times1.54$\\
+\;+\,결함 2 & $\mathbb{E}_{e\mid\mathrm{top}}[g(e)]$ & $0.74$ & $\times1.28$\\
+\;+\,결함 3 & $\mathbb{E}_{e\mid\mathrm{top}}[1-(1-g(e))^2]$ & $\mathbf{0.82}$ & $\times1.10$\\
+\midrule
+\textbf{실측} $\hat\pncf^{(1)}$ & 역산/best-fit & $\mathbf{0.82}$ & $\checkmark$\\
+\bottomrule
+\end{tabular}
+\end{center}
+(측정에서 top 생존 쌍은 이미 박스를 통과해 $\alpha\!\approx\!1$이라, 지배 인자는 근접 $\nu$와 해시 $\eta$의
+상관이다.)
+
+\paragraph{계산 방법 --- fitting이 아니라 측정·근사.}
+\begin{itemize}\setlength\itemsep{2pt}
+  \item \textbf{사다리 전체 --- 특히 최종 $\pncf^{(1)}=\mathbb{E}_{e\mid\mathrm{top}}[1-(1-g(e))^2]$:} 닫힌형이
+        없어(아래 Jensen 참조) \emph{몬테카를로}로 잰다. 시뮬레이터에서 \emph{실제로 top을 통과한}
+        target rep 쌍($x$와 partner $x{-}s$가 \emph{둘 다} 생존자 목록에 있는 경우)만 순회하며, 그 쌍의
+        \emph{실측 residual} $e=[Ms]$에서 per-instance $g_0=A(e)H(e)$를 구한다(실제 $\Rlsh$·블록 기하 사용).
+        그리고 \textbf{평균낼 통계량만 바꿔} 사다리 각 항을 얻는다: $\mathbb{E}[g_0]$(단일), 그리고
+        \emph{같은 순회에서} $\tfrac1n\sum(1-(1-g_0)^2)$ $=\mathbb{E}_{e\mid\mathrm{top}}[1-(1-g)^2]$(최종 $0.82$;
+        코드 \texttt{be\_top\_union}). 즉 \textbf{$\mathbb{E}_e[g]$와 최종 union은 완전히 같은 방법으로 측정}하며
+        (평균 대상 함수만 다름), \textbf{top-조건부는 실제 생존자 순회로 얻은 실측}이다 --- \S\ref{sec:fix}의
+        tilt 가중치로 \emph{모델링한 것이 아니다}(그 tilt 근사는 $\sim40\%$ 과대였음). 성공률에 맞춘 \emph{fit도 아니다}.
+  \item \textbf{비교 대상 $\hat\pncf^{(1)}$:} \emph{독립적으로} 실제 공격 성공률 Real에서 얻는다
+        ($-\ln(1-\text{Real})/\mathbb{E}[\Nsurv]^{\mathrm{emp}}$ 또는 $\Pr[\mathrm{suc}\mid\Nsurv{=}n]=1-(1-\beta)^n$
+        best-fit). 두 값이 독립인데 $0.013$로 일치하는 것이 검증이다.
+  \item \textbf{Jensen 근사(왜 닫힌형이 없나):} $\eta$ 안의 $\mathbb{E}_e[1-(1-\pc(e))^{\Rlsh}]$는 닫히지 않는다.
+        estimator는 이를 두 가지로 처리: (i) 평균 대입 $1-(1-\bar\pc)^{\Rlsh}$(오목이라 \emph{과대}추정),
+        (ii) 미리 계산한 하드코딩 표(\texttt{p\_jensen\_hardcode}). 반복 수는 $\Rlsh=\lceil c/\pc\rceil$,
+        상수 $c=10$(\texttt{estimator.py} \texttt{C\_lsh}). $c$는 hash 성공(↑)과 비용(↑)의 트레이드오프이며
+        $c\gtrsim5$면 hash가 포화한다.
+\end{itemize}
+
+\paragraph{닫힌형 유도 --- top-conditioning은 residual tilting이다 (calibrated 상수 제거).}
+사다리의 $\times1.28$(top-conditioning)을 \emph{끼워맞춘 상수}가 아니라 수학적으로 유도한다. top 생존은
+residual $e$에 \textbf{가중치}를 건다: 좌표별로 쌍이 둘 다 박스에 남을 확률(위치 $x{=}[Ms_1]_j$가 균일일 때
+박스 겹침)이 $\propto(2\ell-|e_j|)_+$이므로, top-조건부 밀도는
+\[
+  p_{\mathrm{top}}(e)\propto\phi(e)\,w(e),\qquad w(e)=\prod_{j=1}^{r_1}\Bigl(1-\frac{|e_j|}{2\ell}\Bigr)_{\!+}
+\]
+($\phi$: 무조건부 residual 밀도, $w$: 박스-겹침 생존 가중치). 임의의 통계량 $X(e)$에 대해 조건부 기댓값은
+중요도 가중평균 $\mathbb{E}[X\mid\mathrm{top}]=\mathbb{E}_\phi[Xw]/\mathbb{E}_\phi[w]$. 따라서 $\pncf^{(1)}$의
+\textbf{닫힌형}(fitted 상수 $0$개):
+\begin{equation}\label{eq:pncfclosed}
+  \boxed{\ \pncf^{(1)}=\frac{\mathbb{E}_\phi\!\bigl[(1-(1-g(e))^2)\,w(e)\bigr]}{\mathbb{E}_\phi[w(e)]}\ },
+  \qquad g(e)=\alpha(e)\,\nu(e)\,\eta(e).
+\end{equation}
+$G_{\mathrm{top}}=\mathbb{E}_\phi[gw]/(\mathbb{E}_\phi[g]\,\mathbb{E}_\phi[w])$가 여기서 자동으로 나온다 --- $g,w$가
+둘 다 $|e|$의 감소함수라 양의 상관이므로 $>1$. \textbf{검증(끼워맞추기 아님):} 명시적 생존 시뮬레이션의
+$\mathbb{E}[g\mid\text{생존}]$이 tilt 공식 $\mathbb{E}_\phi[gw]/\mathbb{E}_\phi[w]$와 소수 3자리까지 일치
+(\texttt{scratchpad/gtop\_derive.py}). \textbf{실험 (실제 Babai residual, \texttt{meet\_lwe\_matrix\_tilt.cpp}):} 그러나 이 tilt를 \emph{실제}
+공격의 residual에 적용하면(가중치 $w(d)=\prod(1-|d_k|/2\ell^{(0)})_+$, bottom residual $d$) 실측
+top-conditioning을 \textbf{과대예측}한다: baseline $q{=}10$에서 tilt-예측 $\mathbb{E}[AH\mid\mathrm{top}]{=}0.936$
+vs 실측 $0.668$ ($q{=}16$: $0.912$ vs $0.738$). 즉 \textbf{tilt 메커니즘은 맞으나}(둘 다 $>1$),
+\emph{실제 다단계 top 생존의 가중치가 bottom-residual 박스 겹침이 아니다} --- 정확한 survival 가중치는 top
+레벨 구조에 의존하며 단순 박스 겹침보다 약하다. \textbf{결론(정직):} 닫힌형의 \emph{메커니즘}(tilting)은
+증명됐고 $G_{\mathrm{top}}$은 더 이상 임의 상수가 아니지만, 실제 attack의 정확한 survival 가중치는 아직
+미도출이라 \textbf{닫힌형은 정량적으로 미검증}(현 형태로 $\sim40\%$ 과대). p\_ncf의 완전 fitting-free 닫힌형은
+이 가중치 도출이 남은 과제다.
+
+\paragraph{그 대신 --- 증명 가능한 tight 하한 (Harris/FKG).}
+정확한 닫힌형이 미완이어도, $\pncf^{(1)}$의 \emph{rigorous 하한}은 보장할 수 있다. residual 좌표
+$|e_j|$가 독립이고 $A,H,(1-(1-g_0)^2)$가 모두 $|e_j|$의 감소함수이므로:
+\[
+  \pncf^{(1)}=\mathbb{E}_{e\mid\mathrm{top}}[1-(1-g_0)^2]
+  \overset{(1)}{\ge}\mathbb{E}_e[1-(1-A(e)H(e))^2]
+  \overset{(2)}{\ge}\mathbb{E}_e[AH]
+  \overset{(3)}{\ge}\mathbb{E}[A]\mathbb{E}[H]=\padm^{(1)}\phash^{(1)}.
+\]
+(1) survival이 $|e|$의 감소함수(가까운 쌍이 더 잘 생존 --- 물리적 보장)이면 감소통계량의 조건부 기댓값
+$\ge$ 무조건부 (Harris) --- \emph{정확한 survival 가중치 불필요}; (2) $1-(1-x)^2\ge x$; (3) $A,H$가
+$|e_j|$ 감소이므로 상관 $\ge$ 곱 (Harris). 따라서
+\begin{equation}\label{eq:lb}
+  \boxed{\ \pncf^{(1)}\ \ge\ \mathbb{E}_e\bigl[1-(1-A(e)H(e))^2\bigr]\ }
+\end{equation}
+는 \textbf{상관 + 대칭 union을 보존}한 하한이라 기존 $\padm\phash$보다 tight하고, top-conditioning만
+(계산 불가라) 보수적으로 버린다. 유일한 가정은 ``survival이 $|e|$에 단조''(자명).
+
+\textbf{실험 검증 (baseline, \texttt{meet\_lwe\_matrix\_tilt.cpp}):}
+\begin{center}\small
+\begin{tabular}{ccccc}
+\toprule
+$q$ & 기존 하한 $\mathbb{E}[A]\mathbb{E}[H]$ & \textbf{새 하한} $\mathbb{E}[1-(1-AH)^2]$ & 측정 $\pncf^{(1)}$\\
+\midrule
+10 & $0.213$ & $\mathbf{0.430}$ & $0.714$\\
+16 & $0.354$ & $\mathbf{0.587}$ & $0.819$\\
+24 & $0.441$ & $\mathbf{0.698}$ & $0.830$\\
+34 & $0.546$ & $\mathbf{0.776}$ & $0.857$\\
+\bottomrule
+\end{tabular}
+\end{center}
+새 하한은 \emph{항상} 측정값 이하(유효)이고 기존 하한 이상($\sim1.4$--$2\times$ tight)이다. 즉 exact 닫힌형이
+없어도 ``$\pncf^{(1)}$은 최소 $\mathbb{E}_e[1-(1-AH)^2]$이다''를 \textbf{증명·보장}할 수 있다.
+
+\section{완전한 닫힌형: moment 전개로 세 보정 통합}\label{sec:closedform}
+\S\ref{sec:fix}의 tilt는 top-conditioning만 닫혔고 상관·union은 실측이었다. 세 보정을 \emph{모두} 좌표별 1D
+적분의 닫힌형으로 통합할 수 있다. 핵심은 \textbf{네 길이 스케일을 분리}하는 것이다:
+$q_j=\|b_j^*\|$(Babai 셀, admissibility), $\ell^{(0)}$(near-collision bound), $b_j$(LSH bin),
+$\ell^{(1)}$(top 박스, 생존 가중치). 좌표별 함수($z\sim\mathcal N(0,\sigma_j^2)$):
+\[
+  A_j(z)=1-\tfrac{|z|}{q_j},\quad N_j(z)=\mathbf 1[|z|\le\ell^{(0)}],\quad
+  G_j(z)=1-\tfrac{|z|}{b_j},\quad W_j(z)=1-\tfrac{|z|}{2\ell^{(1)}}.
+\]
+
+\paragraph{(a) 상관 (moment 전개).} $\eta=1-(1-\prod_jG_j)^R=\sum_{k\ge1}c_k\prod_jG_j^k$
+($c_k=(-1)^{k+1}\binom{R}{k}$), $\alpha=\prod_jA_j$, $\nu=\prod_jN_j$이므로 좌표 독립에서
+$\mathbb{E}[\alpha\nu\eta]=\sum_k c_k\prod_j\mathbb{E}[A_jN_jG_j^k]$ --- 고차원 적분이 1D 적분들의 곱·합으로.
+\paragraph{(b) top-conditioning.} 가중치 $W=\prod_jW_j$로 $\mathbb{E}[\cdot\mid\mathrm{top}]=\mathbb{E}[W\,\cdot]/\mathbb{E}[W]$.
+\paragraph{(c) 대칭 union.} $1-(1-\alpha\nu\eta)^2=2\alpha\nu\eta-\alpha^2\nu\eta^2$ ($\nu^2{=}\nu$),
+$\eta^2=\sum_{a,b}c_ac_bH^{a+b}$ (지수 최대 $2R$). 종합:
+\begin{equation}\label{eq:fullclosed}
+  \boxed{\ p_{\mathrm{nc}}=\frac{2}{D_W}\sum_{k=1}^R c_k\prod_j M_{j,k}
+   -\frac{1}{D_W}\sum_{a=1}^R\sum_{b=1}^R c_ac_b\prod_j\widetilde M_{j,a+b}\ }
+\end{equation}
+$D_W=\prod_j\mathbb{E}[W_j]$, $M_{j,k}=\mathbb{E}[W_jA_jN_jG_j^k]$,
+$\widetilde M_{j,k}=\mathbb{E}[W_jA_j^2N_jG_j^k]$ --- 전부 1D 적분이라 \textbf{닫힌형}(fitted 상수 $0$).
+
+\paragraph{명시적 평가 --- 모두 $\operatorname{erf}\cdot\exp$로.}
+위 1D 적분들은 \emph{유한개의 불완전감마}로 닫힌다(진짜 ``종이 계산''). 모든 인자가 양수인 구간은
+$|z|\le L_j:=\min(t_j,a_j,b_j,\ell^{(0)})$ ($t_j{=}\ell^{(1)}$ top박스, $a_j{=}\|b_j^*\|$ Babai셀,
+$b_j$ LSH bin). 핵심 조각:
+\[
+  \mu_{j,n}(L):=\frac{2}{\sqrt{2\pi}\sigma_j}\int_0^L\! z^n e^{-z^2/2\sigma_j^2}dz
+  =\frac{2^{n/2}\sigma_j^n}{\sqrt\pi}\,\gamma\!\Big(\tfrac{n+1}{2},\tfrac{L^2}{2\sigma_j^2}\Big),
+\]
+$\gamma$는 하부 불완전감마이고 $\gamma(s{+}1,x)=s\gamma(s,x)-x^se^{-x}$, $\gamma(1,x)=1{-}e^{-x}$,
+$\gamma(\tfrac12,x)=\sqrt\pi\operatorname{erf}(\sqrt x)$로 \emph{모두 $\operatorname{erf}\cdot\exp$로 내려간다}.
+$(1{-}\tfrac{z}{t_j})(1{-}\tfrac{z}{a_j})=1-(\tfrac1{t_j}{+}\tfrac1{a_j})z+\tfrac{z^2}{t_ja_j}$와
+$(1{-}\tfrac{z}{b_j})^k=\sum_m(-1)^m\binom{k}{m}\tfrac{z^m}{b_j^m}$를 넣으면
+\[
+  M_{j,k}=\sum_{m=0}^k\frac{(-1)^m}{b_j^m}\binom{k}{m}
+   \Big[\mu_{j,m}-\big(\tfrac1{t_j}{+}\tfrac1{a_j}\big)\mu_{j,m+1}+\tfrac{1}{t_ja_j}\mu_{j,m+2}\Big](L_j),
+\]
+$\widetilde M_{j,k}$는 $(1{-}\tfrac{z}{a_j})^2=1-\tfrac{2z}{a_j}+\tfrac{z^2}{a_j^2}$라 계수만 바뀌어
+$\Big[\mu_{j,m}-(\tfrac1{t_j}{+}\tfrac2{a_j})\mu_{j,m+1}
+ +(\tfrac2{t_ja_j}{+}\tfrac1{a_j^2})\mu_{j,m+2}-\tfrac1{t_ja_j^2}\mu_{j,m+3}\Big]$.
+$D_j=\mathbb{E}[W_j]=\operatorname{erf}(X_j)+\frac{e^{-X_j^2}-1}{\sqrt\pi X_j}$, $X_j=\tfrac{t_j}{\sqrt2\sigma_j}$
+(= $\padm$의 Eq.~13 꼴). \textbf{즉 $p_{\mathrm{nc}}$는 $\operatorname{erf}$·$\exp$·이항계수의 유한합}
+--- 적분·시뮬 없이 계산되는 진짜 닫힌형. (셋째 항은 $z^2$에서 나오므로 $\mu_{j,m+2}$·계수 $\tfrac1{a_j^2}$가 정답.)
+
+\paragraph{우리 결과와의 연결(중요).}
+\begin{itemize}\setlength\itemsep{2pt}
+  \item \textbf{하한 = 식~\eqref{eq:fullclosed}에서 $W\equiv1$:} $W_j\to1$이면 식~\eqref{eq:fullclosed}은 무조건부
+        $\mathbb{E}_e[1-(1-\alpha\nu\eta)^2]$, 즉 \S\ref{sec:fix}의 \emph{증명된 rigorous 하한}이다. 완전 닫힌형은
+        그 floor에 top-가중치 $W$를 얹은 것.
+  \item \textbf{$W$ = $\mathbb{E}[\Nsurv]$의 partner 조건부 $\rho$:} $W_j=1-|e_j|/2\ell^{(1)}$은 \S\ref{sec:ensurv}의
+        $\rho=\prod_j(1-\mathbb{E}|e_j|/2\ell^{(1)})$와 \emph{같은 박스-겹침 물체}(poisson 2a). 같은 기하량이 두 역할.
+  \item \textbf{실험이 $W$를 테스트:} \S\ref{sec:fix}의 tilt 실험은 $W$(박스 겹침)로 top-조건부를 예측했더니 실측을
+        $\sim40\%$ 과대했다. 즉 (a),(c)는 견고하나 \textbf{(b)의 $W$가 실험상 과대} --- 완전 닫힌형의 점추정은
+        이 $W$에 달렸고 현 형태로는 상한 쪽으로 치우칠 수 있다.
+  \item \textbf{$\alpha$ 정의 일치:} $A_j=1-|z|/q_j$($q_j=\|b_j^*\|$)는 정정된 admissibility
+        $p_{\mathrm{adm}}=\Pr[x+e\in\mathcal Q]$(\S\ref{sec:notation})와 정확히 같다.
+\end{itemize}
+
+\paragraph{한계(정직).} (i) $W$가 top 생존을 박스 겹침으로만 모델(rec 무시) --- 실험상 과대; (ii) alternating
+sum $\sum_k c_k(\cdots)$는 큰 $R$에서 catastrophic cancellation으로 수치불안정(고정밀 필요; \S\ref{sec:fix}에서
+겪음); (iii) 대칭 union의 $\alpha^2$는 두 방향 박스생존을 독립 취급(근사; $\nu$는 $\nu^2{=}\nu$로 정확히 공유);
+(iv) residual 가우시안·좌표 독립. 또 $W_j$ 분모는 박스 \emph{전폭} $2\ell^{(1)}$로 통일해야 한다.
+\textbf{요약: 식~\eqref{eq:fullclosed}은 세 보정을 통합한 완전 닫힌형이나 $W$ 가정이 미검증(실험상 과대)이라
+점추정은 위로 치우칠 수 있고, $W\equiv1$로 두면 \S\ref{sec:fix}의 증명된 하한이 된다.} 따라서 실용적으로는
+``하한(=$W{\equiv}1$, 안전) $\le p_{\mathrm{nc}}\le$ 완전식(=$W$ 포함, 과대 가능)''의 구간으로 쓴다.
+
+\paragraph{결과와 이점 (실험, \texttt{estimator/pncf\_closed\_form.py}).}
+\begin{itemize}\setlength\itemsep{2pt}
+  \item \textbf{수식 검증:} 닫힌형(전체 및 $W{\equiv}1$)이 직접 Monte-Carlo와 3--4자리 일치하고 $R\le40$에서
+        수치안정(alternating sum 폭발 없음). 예: $(r,R){=}(9,20)$ 전체 $0.7319$(MC $0.7318$),
+        하한 $0.6954$(MC $0.6952$). 즉 식~\eqref{eq:fullclosed}은 올바른 닫힌형이다.
+  \item \textbf{핵심 이점 --- 크립토 스케일 계산:} 측정 $p_{\mathrm{nc}}\!\approx\!0.82$는 공격을 \emph{돌려야}
+        나와 작은 파라미터($q\!\le\!50$)에서만 가능하다. 닫힌형은 \emph{기하($\sigma,\ell,b,\|b^*\|,R$)만으로
+        즉시 계산}하므로 \textbf{시뮬레이션이 불가능한 FHE에서도 값을 준다}. FHE 대표 기하
+        ($\sigma{=}3.19,\ \ell{=}6\sigma,\ b{=}12\sigma,\ R_{\mathrm{lsh}}{=}23$):
+        \begin{center}\small
+        \begin{tabular}{lcc}
+        \toprule
+        param & $p_{\mathrm{nc}}$ 전체($W$) & $p_{\mathrm{nc}}$ 하한($W{\equiv}1$)\\
+        \midrule
+        n=2$^{15}$ $w$=128 & $0.87$ & $\mathbf{0.83}$\\
+        n=2$^{14}$ $w$=256 & $0.98$ & $\mathbf{0.98}$\\
+        n=2$^{16}$ $w$=64 & $0.99$ & $\mathbf{0.99}$\\
+        \bottomrule
+        \end{tabular}
+        \end{center}
+        크립토에선 박스가 $\sigma$ 대비 헐거워 $\alpha,\nu\!\approx\!1$이고 tilt $W$ 효과도 작아 전체$\approx$하한
+        --- \S\ref{sec:fix}에서 문제였던 $W$ 과대가 \emph{여기선 미미}하다(작은 $q$의 tight 박스에서만 큼).
+  \item \textbf{bit-security 영향(정직):} 이전엔 이 자리에 \emph{외삽한 상수 $0.8$}을 썼는데 이제 config별
+        기하-계산 값/하한으로 대체된다. 두 층위를 구분해야 한다: \textbf{(i)} $\pncf$ \emph{값의 정밀도}
+        (예: $0.80$ vs $0.83$)는 $\Psuc\approx1$ 구간에서 cost-min bit-security를 $<\!0.01$ bit만 바꿔
+        sub-dominant다. \textbf{(ii)} 그러나 $\pncf$ \emph{모델 자체를 고치는 것}(단순곱 $\approx0.43\to$
+        joint$+$sym $\gtrsim0.8$)은 estimator가 붙인 가짜 $\Psuc$ 페널티를 없애고 최적화기의 $d$ 선택까지
+        바꿔 \textbf{$-1.8$--$-2.8$ bit}를 만든다(§\ref{sec:valid}). 즉 이점은 ``추정을 외삽 상수에서
+        rigorous 기하-계산 값($+$하한)으로 바꾼 것''이자, 그로써 드러난 \emph{실질적 보안 감소}다.
+\end{itemize}
+
+\section{$\mathbb{E}[\Nsurv]$의 계산: 박스 확률}\label{sec:ensurv}
+
+공격 성공확률은 §\ref{sec:fix}의 per-pair 복구확률 $\pncf^{(1)}$과 이 절의 $\mathbb{E}[\Nsurv]$로
+$\Psuc\approx1-\exp(-\pncf^{(1)}\mathbb{E}[\Nsurv])$이다. 즉 $\mathbb{E}[\Nsurv]$는 \textbf{top을 통과하는
+target rep pair의 기대 개수}이고, 이것이 $O(1)$ 이상이면 (그리고 $\pncf^{(1)}>0$이면) 공격은 높은 확률로
+성공한다. (표기: $\Sone$=생존자 목록, $|T_1|:=|T_d(w^{(1)})|$=무게 $w^{(1)}$ 후보 \emph{전체} 개수.)
+
+\subsection*{정의}
+target $s$의 lv-1 rep pair $(s_1,s_2)$($s=s_1-s_2$, $\mathrm{HW}(s_1)=\mathrm{HW}(s_2)=w^{(1)}$)의 class는
+$R_1/2$개다($R_1=\texttt{ambiguity}(d,h,w^{(1)})$; $(s_1,s_2)$와 부호대칭 $(-s_2,-s_1)$이 한 class). top NCF
+생존 목록을 $\Sone$이라 하자.
+
+\noindent\emph{박스란.} 후보 $x$는 그 투영 $[Mx]$의 search 좌표($r_1$개)가 \textbf{박스}
+$[-\ell^{(1)},\ell^{(1)}]^{r_1}$ 안에 들 때만 $\Sone$에 들어간다 (논문의 admissible set
+$S^{(1)}$, $=$ level-1 admissibility). 즉 ``$\Sone$에 생존'' $=$ ``투영이 이 박스 안''이고, 이하 이 사건을
+$\mathrm{box}(x)$로 쓴다(확률은 ``우리 계산''에서). 투영이 박스 밖인 후보는 버려진다.
+
+\noindent 그러면 $\Nsurv$는 $R_1/2$개 class 중 $s_1,s_2$가 \emph{둘 다} $\Sone$에 든(즉 둘 다 박스 통과한)
+class의 개수(확률변수)다. class $c$의 생존을 $X_c\in\{0,1\}$이라 하면 $\Nsurv=\sum_c X_c$이고, 기댓값
+선형성으로 (class 독립 불필요) \emph{정확히}
+\[
+  \mathbb{E}[\Nsurv]=\frac{R_1}{2}\,\Pr[s_1\in\Sone]\,\Pr[s_2\in\Sone\mid s_1\in\Sone].
+\]
+
+\subsection*{원래 모델은 박스를 포함한다 --- 어디서 빠졌나}
+논문(및 \emph{커밋된} \texttt{estimator.py})의 성공확률 모델 \texttt{p\_suc\_many}는 per-pair 확률에
+\textbf{박스를 이미 포함}한다:
+\[
+  \Psuc = 1-\Bigl(1-\;\underbrace{p_{\mathrm{rep}}}_{\supset\ \Pr[\mathrm{box}(s_1)]}
+   \cdot p_{\mathrm{adm}}^{(1)}p_{\mathrm{hash}}^{(1)}\cdot q_2^2\Bigr)^{R_1/2},\qquad
+  p_{\mathrm{rep}}=\prod_{j}\frac{\min(2\ell^{(1)},q_j)}{q_j}\cdot(\text{adm 인자})
+\]
+(\texttt{estimator.py:119--125}, 커밋됨; $\prod_j\min(2\ell^{(1)},q_j)/q_j=\Pr[\mathrm{box}(s_1)]$). 즉
+\textbf{원래 코드는 박스를 넣어 맞게 계산}한다.
+
+문제는 이를 thinned-Poisson $\Psuc=1-\exp(-\pncf^{(1)}\mathbb{E}[\Nsurv])$로 \emph{재구성}할 때 생겼다:
+$\mathbb{E}[\Nsurv]=\frac{R_1}{2}q_2^2$로 두어 (\texttt{model\_E\_ntop}, \texttt{estimator.py:139}) \textbf{박스
+$p_{\mathrm{rep}}$를 빠뜨렸다}. 여기서 $q_2=1-(1-\bar p)^{R_2}$($\bar p$=한 representation 평균 성공확률
+$=$\texttt{top\_pair\_inclusion}$\cdot$\texttt{p\_adm2}$\cdot$\texttt{p\_hash2}, $R_2$=하위 rep 수)로, $q_2$엔
+박스가 없다. 이 박스 누락이 $10^{12}$ 아티팩트의 원인이다.
+
+\emph{증거:} (i) \texttt{p\_suc\_many}(박스 포함)는 커밋돼 있으나 \texttt{model\_E\_ntop}은 \emph{미커밋 추가}
+(\texttt{git log -S} 확인); (ii) 크립토(n=2$^{15}$) $q_2=2^{-12.9}$ vs 박스
+$|\Sone|/|T_1|=2^{-59.96}$ ($2^{47}{\approx}10^{14}\times$); (iii) 소규모 실측 $\mathbb{E}[\Nsurv]=0.159$ vs
+박스없는 thinned 모델 $9.86$ ($62\times$). \textbf{따라서 원래 \texttt{p\_suc\_many}를 그대로 쓰면 되고}, thinned
+모델을 쓰려면 $\mathbb{E}[\Nsurv]$에 박스 $p_{\mathrm{rep}}$를 곱하면 된다(아래).
+
+\subsection*{박스 복원 (= 원래 코드가 갖고 있던 것)}
+$\mathbb{E}[\Nsurv]$의 두 인자를 박스로 정확히 계산한다(원래 \texttt{p\_suc\_many}의 박스를 되살린 것).
+
+\noindent\textbf{(1) 첫 원소의 생존 = 박스(=admissibility) 확률.}
+$\mathrm{box}(s_1)$은 ``$[Ms_1]$의 (search 좌표) 투영이 박스 $[-\ell^{(1)},\ell^{(1)}]$ 안''인 사건 --- 곧
+\textbf{level-1 admissibility}(논문의 admissible set $S^{(1)}=\{x:\|\mathsf{NP}_{B,r^{(1)}}(Mx)\|_\infty\le\ell^{(1)}\}$의
+원소; poisson은 이를 ``box''라 부른다). $[Ms_1]$이 기본영역 $\mathcal P(B^*)=\prod_j[-q_j/2,q_j/2)$에서
+균일이라 두면 박스 확률 = 박스 부피/전체 부피:
+\[
+  \Pr[s_1\in\Sone]=\Pr[\mathrm{box}(s_1)]
+  =\prod_{j=1}^{r_1}\frac{\min(2\ell^{(1)},q_j)}{q_j}=\frac{1}{\mathrm{vol\_ratio}}
+  =\frac{|\Sone|}{|T_1|}\qquad(q_j=\|b_j^*\|),
+\]
+여기서 $\mathrm{vol\_ratio}:=\prod_j q_j/\min(2\ell^{(1)},q_j)\ge1$은 탐색공간이 박스로 줄어드는 배율(poisson 표기).
+이는 estimator가 이미 생존 리스트 크기로 계산하는 값이다(부피 counting; mean-plug $q_2$가 아님).
+\emph{주의:} 이 top 박스 $\ell^{(1)}$는 §\ref{sec:closedform}의 bottom near-collision admissibility
+$p_{\mathrm{adm}}=\alpha(e)=\Pr[x+e\in\mathcal P(B^*)]$(기본영역 $q_j{=}\|b_j^*\|$, 큰 박스)와 \emph{박스·레벨이 다르다}
+--- 둘 다 ``admissibility(박스 안)''이나 서로 다른 박스.
+
+\noindent\textbf{(2) 짝 원소의 조건부 생존 = 박스 겹침 (poisson 2a).} $[Ms_2]=[Ms_1]-[Ms]$라 두 원소는
+오차 $e=[Ms]$만큼 차이난다. $[Ms_1]$이 박스 안일 때 $[Ms_1]-e$도 박스 안일 확률은 좌표별로 길이 $2\ell^{(1)}$
+박스를 $e_j$만큼 민 겹침이다:
+\[
+  \Pr[\mathrm{box}(s_2)\mid\mathrm{box}(s_1)]=\prod_{j=1}^{r_1}\Bigl(1-\frac{\mathbb{E}|[Ms]_j|}{2\ell^{(1)}}\Bigr),
+  \qquad \mathbb{E}|[Ms]_j|=\sigma\sqrt{2/\pi}.
+\]
+
+\noindent\textbf{종합.}
+\[
+  \boxed{\ \mathbb{E}[\Nsurv]\;\le\;\frac{R_1}{2}\cdot\Pr[\mathrm{box}(s_1)]\cdot
+    \prod_{j=1}^{r_1}\Bigl(1-\frac{\sigma\sqrt{2/\pi}}{2\ell^{(1)}}\Bigr)\ }
+\]
+fitted 상수는 하나도 없다($R_1$=조합수, $\Pr[\mathrm{box}(s_1)]$·$\ell^{(1)}$·$r_1$·$\sigma$는 estimator가
+계산). 박스 통과가 생존의 \emph{필요조건}이므로 이는 엄밀한 \textbf{상한}이고(하위 NCF의 rec$\le1$),
+rec$\approx1$이면 근사적 등호다.
+
+\noindent\textbf{결과 (FHE).}
+\begin{center}\small
+\begin{tabular}{lrrr}
+\toprule
+param & 기존 $\frac{R_1}{2}q_2^2$ & \textbf{우리 계산} & 과대배율\\
+\midrule
+n=2$^{14}$ $w$=256 & $2.3\mathrm{e}17$ & $\mathbf{23.6}$ & $\sim10^{16}$\\
+n=2$^{15}$ $w$=128 & $4.5\mathrm{e}12$ & $\mathbf{12.7}$ & $\sim3.5\mathrm{e}11$\\
+n=2$^{16}$ $w$=64 & $3.7\mathrm{e}19$ & $\mathbf{226}$ & $\sim1.6\mathrm{e}17$\\
+\bottomrule
+\end{tabular}
+\end{center}
+보정값 $O(10)$--$O(200)$은 설계 목표(\texttt{set\_proj\_dim}이 유지하는 생존자 수 $\approx2C_{\mathrm{proj}}=20$)와
+자릿수 일치 --- 독립 sanity check. 즉 $10^{12}$는 순수 모델 artifact(박스 누락)였다. 코드:
+\texttt{estimator/entop\_moment\_eval.py}.
+
+\section{검증과 bit-security}\label{sec:valid}
+
+9 config $\times$ 11 $q$ = 99점($R_1\in[70,64680]$, $q\in[10,50]$)에서 식~\eqref{eq:new}의 union이 실측
+$\hat\pncf^{(1)}$를 평균 $|{\cdot}|=0.013$(최대 $0.090$)로, 최종 $\Psuc$가 Real을 평균 $0.005$
+(최대 $0.018$)로 재현한다. 모든 config가 거의 같은 사다리(§\ref{sec:fix})를 준다.
+
+\medskip\noindent
+\textbf{보정은 FHE bit-security를 낮춘다 --- 그리고 이유가 두 가지다.}
+이전 판에선 ``$\Psuc$ 포화로 둔감''이라 적었으나, 결합 최적화까지 하면 그렇지 않다.
+$\pncf^{(1)}$를 joint$+$symmetric(top 제외, $W{\equiv}1$ 하한; §\ref{sec:fix})로 계산하고
+$\mathbb{E}[\Nsurv]$를 원래 박스(§\ref{sec:ensurv}, \texttt{p\_rep\_mean\_1})로 두어
+$\Psuc=1-\exp(-\pncf^{(1)}\mathbb{E}[\Nsurv])$, bit-security$=$work$-\log_2\Psuc$를
+$C_{\mathrm{proj}}$ 스윕과 $d$ 미세격자로 최소화하면, FHE 3개 파라미터에서 estimator 보고값보다
+\textbf{$1.8$--$2.8$ bit 낮아진다}(\texttt{estimator/bitsec\_joint.py}, \texttt{fine\_d\_refine.py}).
+원인은 단순 재채점이 아니다:
+
+\begin{enumerate}\itemsep2pt
+\item \textbf{가짜 페널티 제거.} estimator는 낮은 $\pncf$(단순곱 $\approx0.43$)로 $\Psuc<1$을 만들어
+  bit-security에 $0.3$--$1.9$ bit을 더했다(builtin $\log_2\Psuc=-1.62/-1.91/-0.32$). 보정하면
+  $\pncf^{(1)}$가 커져 $\mathbb{E}[\Nsurv]\pncf^{(1)}\gg1$, $\Psuc\approx1$이라 이 페널티가 사라진다.
+\item \textbf{최적화기 오유도(더 중요).} 가짜 페널티는 값만 틀린 게 아니라 \emph{하이퍼파라미터 탐색을
+  왜곡}했다. estimator는 자기 목적함수 기준 $n{=}2^{14}$에서 $d{=}1984$를 골랐지만, 보정된 목적함수에선
+  $d{=}1892$가 더 낫다(work $119.32\to118.41$, $\Psuc{=}0.988$). estimator는 $d{=}1892$를 자기 cost로는
+  $121.94$($>120.94$)로 \emph{더 나쁘다}고 판단해 회피했던 것이다. 즉 결함 $\pncf$는 잘못된 공격 설정을
+  선택하게 만들었고, 바로잡으면 더 좋은 설정이 드러난다.
+\end{enumerate}
+
+\begin{center}\small
+\begin{tabular}{lccccc}
+\toprule
+파라미터 & estimator 보고 & \small ① 페널티 제거 & \small ② $C_{\mathrm{proj}}$ 스윕 & \small ③ $+$미세-$d$ & 순변화\\
+\midrule
+$n{=}2^{14}\ w{=}256$ & $120.94$ & $119.32$ & $119.32$ & $\mathbf{118.43}$ & $-2.51$\\
+$n{=}2^{15}\ w{=}128$ & $128.92$ & $127.01$ & $126.24$ & $\mathbf{126.10}$ & $-2.82$\\
+$n{=}2^{16}\ w{=}64$  & $105.30$ & $104.98$ & $103.50$ & $\mathbf{103.50}$ & $-1.80$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent 이 감소는 \emph{보수적}이다: $\pncf^{(1)}$에 하한($W{\equiv}1$, top 제외)을 썼으므로
+top-conditioning을 넣어 $\pncf$를 올리면 $\Psuc$ 경계가 뒤로 밀려 bit-security는 \emph{더} 내려간다.
+탐색 효율(§\ref{sec:changelog}): $C_{\mathrm{proj}}$가 work$\leftrightarrow\Psuc$의 유일 knob이고,
+$d$만 미세격자면 충분하다($\beta,m$은 estimator의 binary-search가 이미 전수조사 대비 $0.01$ bit 내 최적;
+완전 전수조사는 $2.7$년/48코어이나 이득 $\sim0.1$ bit뿐). $C_{\mathrm{lsh}}(=c)$ 스윕은
+bit-security를 $\le1.4$ bit만 바꾼다(\texttt{bitsec\_c\_sweep.py}).
+
+\begin{summarybox}
+\noindent\textbf{결론.} Eq.~(14)($\pncf^{(1)}=\padm^{(1)}\phash^{(1)}$)는 같은 오차 $e$의 세 인자를
+\emph{따로} 평균내 곱한 뒤(독립), 전체 공간에서(무조건부), 한 방향만(대칭 무시) 계산한다. 그래서
+$0.43$ vs 실측 $0.82$로 2배 과소추정한다. 옳은 형태는 \emph{하나의 결합 조건부 기댓값 + 대칭 union}
+$\pncf^{(1)}=\mathbb{E}_{e\mid\mathrm{top}}[1-(1-\alpha(e)\nu(e)\eta(e))^2]$이며 99점 평균오차 $0.013$로
+맞는다. \textbf{FHE bit-security는 이 보정으로 $1.8$--$2.8$ bit 낮아진다}: 가짜 $\Psuc$ 페널티 제거에
+더해, 그 페널티가 최적 $d$ 선택까지 오유도했음을 결합 재최적화로 확인했다(하한 $\pncf$ 사용이라 보수적).
+\end{summarybox}
+
+\section{정직한 한계 및 모호한 부분}\label{sec:caveats}
+확실한 것과 가정·근사·미확정을 태그로 구분한다. [정확]=수학적으로 정확, [측정]=시뮬레이션 실측(fit 아님),
+[가정]=표준 heuristic, [모호]=미확정/추가 작업 필요, [범위]=검증 범위 밖.
+
+\paragraph{$\pncf^{(1)}$.}
+\begin{itemize}\setlength\itemsep{1pt}
+  \item [정확] 구조 $\pncf^{(1)}=\mathbb{E}_{e\mid\mathrm{top}}[1-(1-g)^2]$와 결함 3개의 유도(선형성·전확률·대칭).
+  \item [측정] 값 $0.82$와 배율 $\times1.54/1.28/1.10$은 \emph{몬테카를로 실측}(닫힌형 아님). 비교 대상
+        $\hat\pncf^{(1)}$은 성공률에서 $\beta$ \textbf{best-fit}으로 얻음(이 한 곳에 fit이 있음).
+  \item [정확/측정] 닫힌형 \eqref{eq:pncfclosed}과 tilt 가중치 $w(e)$의 정확성(명시적 생존과 3자리 일치).
+  \item [모호/실험] 닫힌형의 \emph{정확한 수치}는 실제 attack의 top-survival 가중치에 의존. \textbf{실험으로
+        확인:} bottom-residual 박스 겹침을 가중치로 쓰면 tilt가 실측 $\mathbb{E}[AH\mid\mathrm{top}]$을
+        $\sim40\%$ \textbf{과대예측}($0.936$ vs $0.668$, \texttt{meet\_lwe\_matrix\_tilt.cpp}). tilt 메커니즘은
+        맞으나(자체 시뮬 3자리 일치), 실제 다단계 생존 가중치는 단순 박스 겹침이 아님 → \textbf{닫힌형 정량
+        미검증}, 올바른 가중치 도출이 남은 과제.
+  \item [모호] residual 분포 $\phi$: 논문상 하위 레벨 가우시안·상위 균일인데, 닫힌형 계산엔 가우시안을 썼다.
+        실제 $[Ms]$는 Babai 투영된 분포라 정밀 계산 시 이를 반영해야 함.
+  \item [가정] 대칭 union $1-(1-AH)^2$: per-instance $A\in\{0,1\}$이라 ``$A$ 공유·$H$만 두 번''을 인코딩.
+        두 방향 $H$의 위치평균 독립은 단일-hash에서 검증했으나 $\Rlsh$ 반복까지 정확히 곱해지진 않음(근사).
+  \item [범위] 위 전부 $q\in[10,50]$에서 검증. crypto scale로의 외삽은 미검증.
+\end{itemize}
+
+\paragraph{$\mathbb{E}[\Nsurv]$.}
+\begin{itemize}\setlength\itemsep{1pt}
+  \item [정확] 뼈대(선형성·조건부), partner 조건부(poisson 2a), $|\Sone|/|T_1|$가 박스 부피비임(코드 확인).
+  \item [가정] $\Pr[\mathrm{box}(s_1)]=|\Sone|/|T_1|$는 ``target rep $\approx$ 평균 candidate''($[Ms_1]$ 균일) heuristic.
+  \item [상한] 이 식은 박스 필요조건의 \emph{상한}이다(sub-NCF rec$\le1$). 따라서 ``$\Psuc\approx1$''을 rigorous하게
+        \emph{확정}하진 못한다 --- true $\mathbb{E}[\Nsurv]$가 더 작아 $\Psuc<1$일 수도 있다. (bit-security엔
+        상한이 공격자-낙관적이라 ``보안 $\ge$ work''는 성립.)
+  \item [가정] $\rho$에 box 조건부만 씀(rec$(s_2)\mid$rec$(s_1)\approx1$ 가정).
+  \item [측정/모호] 보정값 $O(10$--$200)$이 설계 목표 $\approx20$과 자릿수 일치(sanity check)이나, crypto config에서
+        실측 $\mathbb{E}[\Nsurv]$와의 직접 대조는 불가(시뮬레이션 불가). 소규모에서의 $62\times$ 과대 진단은 실측 기반.
+\end{itemize}
+
+\paragraph{bit-security.}
+\begin{itemize}\setlength\itemsep{1pt}
+  \item [측정] $\pncf^{(1)}$을 각 config 기하에서 joint$+$sym 몬테카를로($W{\equiv}1$ 하한, top 제외)로 계산 ---
+        상수 $0.8$이 아니라 config별 값($0.25$--$1.0$).
+  \item [측정] 보정$+$결합 재최적화($C_{\mathrm{proj}}$ 스윕 $+$ 미세-$d$)의 $-1.8$--$-2.8$ bit는 estimator 실행 실측.
+        가짜 $\Psuc$ 페널티가 최적 $d$까지 오유도한 효과는 $d$ 고정 재실행으로 교차검증.
+  \item [보수] 하한 $\pncf$ 사용이라 이 감소는 하한 --- top-conditioning 포함 시 감소폭이 더 커진다.
+  \item [한계] $\beta,m$은 estimator binary-search 유지(전수 대비 $\le0.01$ bit 손실). jensen 표(p\_hash)는
+        $c{=}10$ 값 고정. 미세-$d$ 최적점에서 $C_{\mathrm{proj}}$ 재스윕은 안 함(2차 효과). $c$-스윕은 $\le1.4$ bit.
+\end{itemize}
+
+\paragraph{방법론.}
+\begin{itemize}\setlength\itemsep{1pt}
+  \item [폐기] 이전 \texttt{closed\_form\_coefficients.json}(회귀계수)은 \emph{진짜 fitting}이라 사용하지 않음.
+  \item [한계] moment 전개(union)는 큰 $\Rlsh$에서 수치불안정 → MC로 계산. per-coord 커널 정확형 미도출이라
+        $\mathbb{E}[\Nsurv]$는 box 리스트크기(방법 B)를 채택.
+\end{itemize}
+
+\appendix
+\section{개념 설명 (용어 사전)}\label{sec:glossary}
+본문에서 설명 없이 쓴 기호·개념을 직관 위주로 정리한다.
+
+\subsection*{확률·평균 관련}
+\begin{itemize}\setlength\itemsep{2pt}
+  \item \textbf{$\Pr[A]$ (확률):} 사건 $A$가 일어날 확률(0$\sim$1).
+  \item \textbf{$\mathbb{E}[X]$ (기댓값 = 가중평균):} 확률변수 $X$의 평균. 예: 주사위 눈의 기댓값 $=3.5$.
+        \emph{지시함수의 기댓값은 곧 확률}: $\mathbb{E}[\mathbf 1[A]]=\Pr[A]$.
+  \item \textbf{$\mathbf 1[\,\cdot\,]$ (지시함수):} 조건이 참이면 $1$, 거짓이면 $0$. 예:
+        $\mathbf 1[\|e\|_\infty\le\ell]$는 오차가 박스 안이면 1.
+  \item \textbf{$e\leftarrow\chi$:} 확률변수 $e$를 분포 $\chi$에서 뽑는다는 뜻.
+  \item \textbf{$\mathbb{E}_{e\mid\mathrm{top}}$ (조건부 기댓값):} ``top을 통과한 경우''로 한정한 $e$ 분포 위의 평균.
+  \item \textbf{전확률 법칙:} 전체 확률 $=$ (조건별 확률)$\times$(그 조건이 나올 확률)의 합
+        $=\mathbb{E}_{\text{조건}}[\Pr[A\mid\text{조건}]]$. 조건부 확률들의 평균이 곧 전체 확률.
+\end{itemize}
+
+\subsection*{함수·노름}
+\begin{itemize}\setlength\itemsep{2pt}
+  \item \textbf{$\operatorname{erf}$ (오차함수):} $\operatorname{erf}(X)=\dfrac{2}{\sqrt\pi}\displaystyle\int_0^X e^{-t^2}\,dt$.
+        정규분포(종모양)의 \emph{구간 확률}을 주는 표준 함수다. 평균 $0$, 표준편차 $\sigma$인 정규분포 값이
+        박스 $[-a,a]$ 안에 들어올 확률이 $\operatorname{erf}\!\bigl(a/(\sqrt2\,\sigma)\bigr)$. 직관: $X$가 크면
+        $\operatorname{erf}(X)\to1$(거의 다 박스 안), $X$가 작으면 $\to0$. 즉 ``정규분포 값이 이 박스 안에
+        떨어질 확률''을 계산해 주는 함수. (Eq.~13의 $\padm$가 이 형태인 이유: 오차가 박스에 남을 확률이니까.)
+  \item \textbf{$\|e\|_\infty$ (무한대 노름):} 벡터 $e=(e_1,\dots)$의 좌표 절댓값 중 \emph{최댓값}
+        $\max_j|e_j|$. $\|e\|_\infty\le\ell$ $\Leftrightarrow$ 모든 좌표가 $[-\ell,\ell]$ 안.
+  \item \textbf{$(\,\cdot\,)_+$ (양수 부분):} $(x)_+=\max(x,0)$. 음수면 $0$으로 자른다.
+\end{itemize}
+
+\subsection*{분포·격자}
+\begin{itemize}\setlength\itemsep{2pt}
+  \item \textbf{연속 가우시안 $G_\sigma$ / 이산 가우시안 $D_{\mathbb Z,s}$:} 둘 다 정규분포(종모양). 연속은 실수 위,
+        이산은 정수 위에서만 값을 갖는다. LWE 오차는 정수라 원래 \emph{이산}이지만, 계산 편의로 \emph{연속}으로
+        근사한다(\S\ref{sec:eq14}의 이유).
+  \item \textbf{Gram--Schmidt 벡터 $b_i^*$, 길이 $\|b_i^*\|$:} 격자 기저 벡터를 서로 직교하도록 다듬은 것.
+        $\|b_i^*\|$는 그 $i$번째 직교 방향의 ``칸 크기''.
+  \item \textbf{기본영역 $\PBs$ (fundamental domain):} $b_i^*$들이 만드는 \emph{상자}. 격자의 한 칸에 해당하며,
+        모든 벡터를 mod(격자)로 이 상자 안으로 되돌릴 수 있다.
+  \item \textbf{Babai nearest plane, $[Mx]_B$:} 격자에서 $Mx$에 가장 가까운 격자점을 찾아 그 \emph{잔차}(차이)를
+        기본영역 $\PBs$ 안으로 보내는 알고리즘. $[Mx]_B$ = 그 투영된 잔차. ``mod $B$ wrap''은 잔차가 상자
+        경계를 넘어 반대편으로 접히는 현상.
+\end{itemize}
+
+\subsection*{공격 구조}
+\begin{itemize}\setlength\itemsep{2pt}
+  \item \textbf{near-collision:} 두 점의 차이(거리)가 작아($\|y-y'\|_\infty\le\ell$) ``거의 충돌''인 쌍.
+  \item \textbf{LSH (locality-sensitive hashing), block-LSH, bin:} 가까운 점을 높은 확률로 \emph{같은 칸(bin)}에
+        넣는 해시. 각 좌표를 길이 $b$짜리 칸으로 나눈다. 두 점이 가까우면 같은 칸에 들어갈 확률이 높다
+        --- 이 성질이 ``locality-sensitive''. 시작점(칸 경계)을 바꿔가며 $\Rlsh$번 반복한다.
+  \item \textbf{Model 1 (논문):} target에 해당하는 \emph{특별한} near-collision 쌍의 거리를 가우시안 $G_\sigma$에서
+        뽑는다고 두는 모델. ``거리 $e$가 랜덤''인 근거.
+  \item \textbf{$R_1=\texttt{ambiguity}$:} secret $s$를 $s=s_1-s_2$로 쪼개는 표현(representation) 쌍의 개수.
+        부호 대칭 때문에 class는 $R_1/2$개.
+  \item \textbf{top / bottom, $\Sone$, $\Nsurv$:} 공격은 2단계. \emph{top}이 상위 필터로 후보를 걸러 생존집합
+        $\Sone$을 만들고, \emph{bottom}이 그 안에서 near-collision으로 $s$를 복구한다. $\Nsurv$ = top을 통과한
+        target rep pair 수(기댓값 $\mathbb{E}[\Nsurv]$).
+  \item \textbf{$\alpha(e),\nu(e),\eta(e)$ (본문 정의):} 한 오차 $e$에서의 세 성공 인자 --- 투영 생존($\padm^{(1)}$의
+        per-$e$), 근접 수용, 해시 발견($\phash^{(1)}$의 per-$e$). $g(e)=\alpha\nu\eta$ = 그 오차에서 한 방향이
+        성공할 지시량.
+\end{itemize}
+
+\end{document}

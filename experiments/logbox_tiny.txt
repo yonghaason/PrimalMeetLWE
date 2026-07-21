@@ -1,0 +1,12 @@
+q=10 r1=9 rho_box=0.562 cf=0.537 | rho=0.220 Pr[rec]=0.074 rho_rec=0.392 rec/Pr[rec]=5.27
+q=12 r1=7 rho_box=0.627 cf=0.618 | rho=0.338 Pr[rec]=0.239 rho_rec=0.538 rec/Pr[rec]=2.25
+q=14 r1=6 rho_box=0.661 cf=0.662 | rho=0.418 Pr[rec]=0.420 rho_rec=0.633 rec/Pr[rec]=1.51
+q=16 r1=5 rho_box=0.711 cf=0.710 | rho=0.533 Pr[rec]=0.600 rho_rec=0.749 rec/Pr[rec]=1.25
+q=18 r1=4 rho_box=0.765 cf=0.760 | rho=0.602 Pr[rec]=0.772 rho_rec=0.787 rec/Pr[rec]=1.02
+q=20 r1=3 rho_box=0.818 cf=0.815 | rho=0.709 Pr[rec]=0.867 rho_rec=0.866 rec/Pr[rec]=1.00
+q=24 r1=3 rho_box=0.813 cf=0.815 | rho=0.724 Pr[rec]=0.902 rho_rec=0.891 rec/Pr[rec]=0.99
+q=28 r1=2 rho_box=0.873 cf=0.872 | rho=0.822 Pr[rec]=0.948 rho_rec=0.942 rec/Pr[rec]=0.99
+q=34 r1=2 rho_box=0.871 cf=0.872 | rho=0.833 Pr[rec]=0.955 rho_rec=0.956 rec/Pr[rec]=1.00
+q=42 r1=2 rho_box=0.872 cf=0.872 | rho=0.820 Pr[rec]=0.962 rho_rec=0.940 rec/Pr[rec]=0.98
+q=50 r1=1 rho_box=0.935 cf=0.935 | rho=0.913 Pr[rec]=0.974 rho_rec=0.976 rec/Pr[rec]=1.00
+DONE -> box_tiny.csv

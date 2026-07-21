@@ -236,7 +236,7 @@ Top level = 2
    - 'log_p_hw': -8.18
 Guess details:
    - 'cost': 117.04
-   - 'log_p_suc': -1.31
+   - 'log_p_suc': -1.316
    - 'w': [20, 14, 7]
    - 'r': [91, 43]
    - 'ell': [19.14, 19.14]

@@ -66,6 +66,39 @@ uint64_t count_target_level1_classes(
   return classes.size();
 }
 
+uint32_t hamming_weight(const secret& x)
+{
+  uint32_t w = 0;
+  for (auto v: x) w += (v != 0);
+  return w;
+}
+
+// Over the whole top-survivor set, count witness "left children" x of the target
+// (i.e. x and x - target are both weight child_weight, so (x, x-target) is a valid
+// level-1 representation of target) that survived, and how many of those also have
+// their partner x - target in S_top. This measures, with all survivors at once:
+//   q2_single  = left_child_survivors / R1   (single-child top-survival prob)
+//   rho        = left_child_partner_survivors / left_child_survivors
+//              = P[partner child survives | this child survives].
+void count_target_child_survival(
+  const set<secret>& survivors,
+  const secret& target,
+  uint32_t child_weight,
+  uint64_t& left_child_survivors,
+  uint64_t& left_child_partner_survivors)
+{
+  left_child_survivors = 0;
+  left_child_partner_survivors = 0;
+  for (const auto& x: survivors)
+  {
+    if (hamming_weight(x) != child_weight) continue;
+    secret partner = subtract_secret(x, target);
+    if (hamming_weight(partner) != child_weight) continue;
+    left_child_survivors++;
+    if (survivors.find(partner) != survivors.end()) left_child_partner_survivors++;
+  }
+}
+
 bool build_target_level1_pair(
   const secret& target,
   uint32_t child_weight,
@@ -720,6 +753,12 @@ int main(int argc, char* argv[])
 
   double p_suc_compressed = 0.0;
   double p_suc_many = 0.0;
+  // Model-side decomposition diagnostics (filled in for t == 2 below)
+  double model_q2 = 0.0;              // per-child top-survival prob in the model
+  double model_p_both_top = 0.0;      // model P[both children survive top] = q2^2 (independence)
+  double model_Ntop = 0.0;            // model E[N_top] = (R1/2) * q2^2
+  double model_bottom_factor = 0.0;   // per-representation bottom local factor p_rep*p_adm1*p_hash1
+  double model_top_single = 0.0;      // single top rep-pair success: incl * p_adm2 * p_hash2
 
   cout << "---------- p_suc Estimates ----------" << endl;
   if (t == 2)
@@ -747,6 +786,11 @@ int main(int argc, char* argv[])
     double p_rep_1_mean = p_rep[1];
     double compressed_p_lv_2to1 = many_witness_success(
       top_pair_count, clamp_prob(top_pair_inclusion * p_adm[2] * p_hash[2]));
+    model_top_single = clamp_prob(top_pair_inclusion * p_adm[2] * p_hash[2]);
+    model_q2 = compressed_p_lv_2to1;
+    model_p_both_top = model_q2 * model_q2;
+    model_Ntop = (double) level1_pair_count * model_p_both_top;
+    model_bottom_factor = p_rep_1_mean * p_adm[1] * p_hash[1];
     p_suc_compressed = many_witness_success(
       level1_pair_count,
       clamp_prob(p_rep_1_mean * p_adm[1] * many_witness_success(
@@ -787,7 +831,12 @@ int main(int argc, char* argv[])
   uint64_t tracked_top_child_sample_count = 0;
   uint64_t tracked_top_child_survivor_count = 0;
   uint64_t tracked_top_child_survivor_with_zero_pairs = 0;
-  
+  uint64_t tracked_class_sample_count = 0;
+  uint64_t tracked_class_both_survive = 0;
+  uint64_t tracked_class_any_survive = 0;
+  uint64_t left_child_survivor_sum = 0;
+  uint64_t left_child_partner_sum = 0;
+
   auto start = chrono::steady_clock::now();
   mt19937_64 master_gen(has_seed ? seed : rd());
   uniform_int_distribution<uint64_t> seed_dist;
@@ -822,6 +871,11 @@ int main(int argc, char* argv[])
     uint64_t tracked_top_child_sample_count = 0;
     uint64_t tracked_top_child_survivor_count = 0;
     uint64_t tracked_top_child_survivor_with_zero_pairs = 0;
+    uint64_t tracked_class_sample_count = 0;
+    uint64_t tracked_class_both_survive = 0;
+    uint64_t tracked_class_any_survive = 0;
+    uint64_t left_child_survivor_sum = 0;
+    uint64_t left_child_partner_sum = 0;
     LocalStats(size_t levels) : list_sizes(levels, 0.0), collision_numbers(levels, 0.0) {}
   };
 
@@ -837,6 +891,7 @@ int main(int argc, char* argv[])
 
     mt19937_64 tracked_pair_gen(iter_seeds[iter].instance_seed ^ 0x545241434B504149ULL);
     vector<secret> tracked_children;
+    vector<pair<secret, secret>> tracked_class_pairs;
     set<secret> tracked_top_outputs;
     for (size_t sample = 0; sample < tracked_target_pair_samples; sample++)
     {
@@ -847,6 +902,7 @@ int main(int argc, char* argv[])
       }
       tracked_children.push_back(tracked_child_1);
       tracked_children.push_back(tracked_child_2);
+      tracked_class_pairs.emplace_back(tracked_child_1, tracked_child_2);
       tracked_top_outputs.insert(tracked_child_1);
       tracked_top_outputs.insert(tracked_child_2);
     }
@@ -927,6 +983,12 @@ int main(int argc, char* argv[])
     if (t == 2) {
       uint64_t top_target_class_count = count_target_level1_classes(top_level_survivors, s);
       stats.top_target_class_count_sum += (double) top_target_class_count;
+      uint64_t left_child_survivors = 0;
+      uint64_t left_child_partner_survivors = 0;
+      count_target_child_survival(
+        top_level_survivors, s, w[1], left_child_survivors, left_child_partner_survivors);
+      stats.left_child_survivor_sum += left_child_survivors;
+      stats.left_child_partner_sum += left_child_partner_survivors;
       if (top_target_class_count > 0) {
         stats.top_target_class_positive_runs++;
         if (success) stats.top_target_class_positive_successes++;
@@ -947,6 +1009,17 @@ int main(int argc, char* argv[])
         if (survives_top && count == 0) {
           stats.tracked_top_child_survivor_with_zero_pairs++;
         }
+      }
+
+      for (const auto& class_pair: tracked_class_pairs)
+      {
+        bool left_survives =
+          (top_level_survivors.find(class_pair.first) != top_level_survivors.end());
+        bool right_survives =
+          (top_level_survivors.find(class_pair.second) != top_level_survivors.end());
+        stats.tracked_class_sample_count++;
+        if (left_survives && right_survives) stats.tracked_class_both_survive++;
+        if (left_survives || right_survives) stats.tracked_class_any_survive++;
       }
     }
 
@@ -983,6 +1056,11 @@ int main(int argc, char* argv[])
     tracked_top_child_sample_count = stats.tracked_top_child_sample_count;
     tracked_top_child_survivor_count = stats.tracked_top_child_survivor_count;
     tracked_top_child_survivor_with_zero_pairs = stats.tracked_top_child_survivor_with_zero_pairs;
+    tracked_class_sample_count = stats.tracked_class_sample_count;
+    tracked_class_both_survive = stats.tracked_class_both_survive;
+    tracked_class_any_survive = stats.tracked_class_any_survive;
+    left_child_survivor_sum = stats.left_child_survivor_sum;
+    left_child_partner_sum = stats.left_child_partner_sum;
   }
   else
   {
@@ -1023,6 +1101,11 @@ int main(int argc, char* argv[])
       tracked_top_child_sample_count += all_stats[thread_idx].tracked_top_child_sample_count;
       tracked_top_child_survivor_count += all_stats[thread_idx].tracked_top_child_survivor_count;
       tracked_top_child_survivor_with_zero_pairs += all_stats[thread_idx].tracked_top_child_survivor_with_zero_pairs;
+      tracked_class_sample_count += all_stats[thread_idx].tracked_class_sample_count;
+      tracked_class_both_survive += all_stats[thread_idx].tracked_class_both_survive;
+      tracked_class_any_survive += all_stats[thread_idx].tracked_class_any_survive;
+      left_child_survivor_sum += all_stats[thread_idx].left_child_survivor_sum;
+      left_child_partner_sum += all_stats[thread_idx].left_child_partner_sum;
     }
   }
   ///////////////////////////////////////////////////////////////////////////////////////// 
@@ -1060,6 +1143,26 @@ int main(int argc, char* argv[])
     double top_single_pair_success = clamp_prob(top_pair_inclusion * p_adm[2] * p_hash[2]);
     double tracked_top_child_model_mean = R[2] * top_single_pair_success;
     double tracked_top_child_model_posfrac = many_witness_success(R[2], top_single_pair_success);
+    // Empirical per-class (target witness pair) top-survival decomposition.
+    double emp_class_both_frac = (tracked_class_sample_count == 0) ? 0.0
+      : (double) tracked_class_both_survive / tracked_class_sample_count;
+    double emp_class_any_frac = (tracked_class_sample_count == 0) ? 0.0
+      : (double) tracked_class_any_survive / tracked_class_sample_count;
+    // Conditional survival of the partner child given one child survives:
+    //   rho = P[both survive] / P[a single child survives].
+    double emp_partner_given_one = (tracked_top_child_survivor_count == 0) ? 0.0
+      : (double) tracked_class_both_survive / tracked_top_child_survivor_count;
+    // Empirical E[N_top] / (R1/2) = P[a target witness class has both children in S_top].
+    uint64_t level1_pair_count_out = R[1] / 2;
+    double emp_class_both_from_Ntop = (level1_pair_count_out == 0) ? 0.0
+      : top_target_class_mean / (double) level1_pair_count_out;
+    // Whole-survivor-set measurement of single-child survival and partner correlation.
+    //   emp_q2_single = (mean # surviving witness children) / R1
+    //   emp_rho       = P[partner survives | child survives]
+    double emp_q2_single = (R[1] == 0) ? 0.0
+      : (double) left_child_survivor_sum / ((double) repeat * (double) R[1]);
+    double emp_rho = (left_child_survivor_sum == 0) ? 0.0
+      : (double) left_child_partner_sum / (double) left_child_survivor_sum;
 
     std::cout << "Top-stage target witness-class count: mean = "
               << top_target_class_mean
@@ -1094,6 +1197,24 @@ int main(int argc, char* argv[])
               << " tracked_top_child_survivor_zero_pair_frac=" << tracked_top_child_survivor_zero_pair_frac
               << " tracked_top_child_model_mean=" << tracked_top_child_model_mean
               << " tracked_top_child_model_posfrac=" << tracked_top_child_model_posfrac
+              << " model_q2=" << model_q2
+              << " model_p_both_top=" << model_p_both_top
+              << " model_Ntop=" << model_Ntop
+              << " model_bottom_factor=" << model_bottom_factor
+              << " model_top_single=" << model_top_single
+              << " emp_class_both_frac=" << emp_class_both_frac
+              << " emp_class_any_frac=" << emp_class_any_frac
+              << " emp_partner_given_one=" << emp_partner_given_one
+              << " emp_class_both_from_Ntop=" << emp_class_both_from_Ntop
+              << " emp_q2_single=" << emp_q2_single
+              << " emp_rho=" << emp_rho
+              << " p_rep1=" << p_rep[1]
+              << " p_adm1=" << p_adm[1]
+              << " p_hash1=" << p_hash[1]
+              << " p_adm2=" << p_adm[2]
+              << " p_hash2=" << p_hash[2]
+              << " R1=" << R[1]
+              << " R2=" << R[2]
               << endl;
   }
 

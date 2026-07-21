@@ -1,0 +1,12 @@
+[tiny] q=10 r1=9 comp=0.00789411 many=0.00358217 real=0.153333 modelNtop=0.19352 empNtop=0.276667 q2m=0.0743582 q2e=0.0358571 rho=0.220452
+[tiny] q=12 r1=7 comp=0.110174 many=0.0472272 real=0.313333 modelNtop=2.00615 empNtop=0.663333 q2m=0.239413 q2e=0.0561429 rho=0.337574
+[tiny] q=14 r1=6 comp=0.266458 many=0.120362 real=0.386667 modelNtop=6.17149 empNtop=0.773333 q2m=0.419915 q2e=0.0528095 rho=0.418395
+[tiny] q=16 r1=5 comp=0.487078 many=0.275393 real=0.5 modelNtop=12.6043 empNtop=1.14333 q2m=0.600103 q2e=0.0613333 rho=0.532609
+[tiny] q=18 r1=4 comp=0.768401 many=0.670791 real=0.75 modelNtop=20.8609 empNtop=1.76 q2m=0.772028 q2e=0.0834762 rho=0.602396
+[tiny] q=20 r1=3 comp=0.939712 many=0.910468 real=0.906667 modelNtop=26.3044 empNtop=3.46 q2m=0.866922 q2e=0.139524 rho=0.708532
+[tiny] q=24 r1=3 comp=0.828471 many=0.814047 real=0.776667 modelNtop=28.4895 empNtop=2.15667 q2m=0.902212 q2e=0.0850952 rho=0.724119
+[tiny] q=28 r1=2 comp=0.979168 many=0.97425 real=0.97 modelNtop=31.4745 empNtop=4.55333 q2m=0.948299 q2e=0.158238 rho=0.822149
+[tiny] q=34 r1=2 comp=0.932801 many=0.924993 real=0.903333 modelNtop=31.9379 empNtop=3.1 q2m=0.955255 q2e=0.106333 rho=0.83296
+[tiny] q=42 r1=2 comp=0.837911 many=0.82822 real=0.81 modelNtop=32.3798 empNtop=2.01333 q2m=0.961841 q2e=0.0701429 rho=0.820095
+[tiny] q=50 r1=1 comp=0.999174 many=0.998829 real=0.996667 modelNtop=33.2169 empNtop=7.32667 q2m=0.974194 q2e=0.229333 rho=0.912791
+[tiny] DONE -> /home/yongha/PrimalMeetLWE/experiments/results/decomp_tiny.csv

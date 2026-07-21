@@ -1,0 +1,24 @@
+[h12] q=10 r1=12 comp=0.00325837 many=0.00136691 real=0.113333 modelNtop=1.45386 empNtop=0.166667 q2m=0.0560971 q2e=0.0026443 rho=0.136426
+[h12] q=12 r1=10 comp=0.0470532 many=0.0142947 real=0.29 modelNtop=12.907 empNtop=0.446667 q2m=0.167145 q2e=0.00432179 rho=0.223706
+[h12] q=14 no ScanSummary
+         -,      924,        -
+lv 1:     6,    8,    6,    12,      4,  0.554128,  0.255427,  0.999883,       20,   720488
+lv 2:     3,    -,    -,    12,      -,  0.554128,         -,         -,        -,    12579
+
+---------- p_suc Estimates ----------
+* p_suc by original (single-witness) model: 0.0240763
+* p_suc by compressed many-witness model: 0.370622
+* p_suc by many-witness model: 0.167288
+
+
+[h12] q=16 no ScanSummary
+         -,      924,        -
+lv 1:     6,    7,    6,    12,      4,  0.675298,  0.339396,  0.999865,       20,   653552
+lv 2:     3,    -,    -,    12,      -,  0.675298,         -,         -,        -,    12579
+
+---------- p_suc Estimates ----------
+* p_suc by original (single-witness) model: 0.0445043
+* p_suc by compressed many-witness model: 0.620596
+* p_suc by many-witness model: 0.349917
+
+

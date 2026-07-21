@@ -1,0 +1,8 @@
+[B/h8w16] q=12 r1ov=11 r1act=11 real=0.997 comp=0.608772 E[N]=9.165 beta=0.7097
+[B/h8w16] q=14 r1ov=11 r1act=11 real=0.8485 comp=0.35472 E[N]=2.393 beta=0.802
+[B/h8w16] q=16 r1ov=11 r1act=11 real=0.471 comp=0.1917 E[N]=0.7645 beta=0.8343
+[B/h8w16] q=18 r1ov=11 r1act=11 real=0.1955 comp=0.0881269 E[N]=0.256 beta=0.8508
+[B/h8w16] q=20 r1ov=11 r1act=11 real=0.0855 comp=0.038132 E[N]=0.1005 beta=0.9087
+[B/h8w16] q=24 r1ov=11 r1act=11 real=0.0115 comp=0.00757682 E[N]=0.013 beta=0.8845
+[B/h8w16] q=28 r1ov=11 r1act=11 real=0.003 comp=0.00176932 E[N]=0.0045 beta=0.6667
+[B/h8w16] DONE -> /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/scanB_h8w16.csv

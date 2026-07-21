@@ -1,0 +1,63 @@
+{
+  "f_q_linear": {
+    "a": 0.08304917134643688,
+    "b": 0.5458173053961932,
+    "form": "f(q)=a*q+b",
+    "range_q": [
+      10,
+      50
+    ],
+    "note": "per-coordinate admissibility overestimate; p_adm2_eff = model_padm / f(q)^r1"
+  },
+  "rho_boost_loglinear": {
+    "coef": [
+      -2.273344568772938,
+      0.025008656806519883,
+      0.7197921512373096,
+      0.009690153071645745,
+      0.3468134369789868
+    ],
+    "feat": [
+      "1",
+      "r1",
+      "logR1",
+      "logR2",
+      "logq"
+    ],
+    "form": "log(rho/q2) = c\u00b7feat ; rho_hat=min(1, exp(pred)*q2_hat)"
+  },
+  "beta_logit_linear": {
+    "coef": [
+      -0.7060586052393248,
+      -0.1710939399967608,
+      0.4478251200941603,
+      0.0953788186637245,
+      0.019638720692117043
+    ],
+    "feat": [
+      "1",
+      "1/r1",
+      "logq",
+      "logR1",
+      "logR2"
+    ],
+    "resid_std": 0.1860215306201755,
+    "beta_low_z": 1.645,
+    "form": "logit(beta)=c\u00b7feat ; beta_low=ilogit(pred-1.645*std)"
+  },
+  "ENtop_direct_loglinear": {
+    "coef": [
+      1.8848154723704384,
+      0.17941317620592778,
+      -0.26435427755388907,
+      -0.2096818829864428
+    ],
+    "feat": [
+      "1",
+      "log(K*model_q2^2)",
+      "r1",
+      "logq"
+    ],
+    "form": "log E[N_top] = c\u00b7feat"
+  }
+}

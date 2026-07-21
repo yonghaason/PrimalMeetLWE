@@ -1,0 +1,208 @@
+\documentclass[11pt]{article}
+
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{kotex}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{tcolorbox}
+
+\definecolor{boxgray}{RGB}{247,247,247}
+\definecolor{deepblue}{RGB}{20,70,130}
+\definecolor{todoyellow}{RGB}{255,250,230}
+\hypersetup{colorlinks=true, linkcolor=deepblue, urlcolor=deepblue}
+\setlist[itemize]{leftmargin=1.5em}
+\setlist[enumerate]{leftmargin=1.5em}
+\newtcolorbox{summarybox}{colback=boxgray, colframe=black!15, boxrule=0.5pt, arc=2pt,
+  left=7pt, right=7pt, top=7pt, bottom=7pt}
+\newtcolorbox{todobox}{colback=todoyellow, colframe=orange!55, boxrule=0.8pt, arc=2pt,
+  left=7pt, right=7pt, top=7pt, bottom=7pt}
+
+% ---- 기존 표기 재사용 ----
+\newcommand{\prep}{p_{\mathrm{rep}}}
+\newcommand{\padm}{p_{\mathrm{adm}}}
+\newcommand{\pncf}{p_{\mathrm{ncf}}}
+\newcommand{\phash}{p_{\mathrm{hash}}}
+\newcommand{\Psuc}{p_{\mathrm{suc}}}
+\newcommand{\Nsurv}{N_{\mathrm{surv}}}
+\newcommand{\Prbox}{\Pr[\mathrm{box}]}
+\newcommand{\Prrec}{\Pr[\mathrm{rec}]}
+
+\title{\textbf{성공확률의 모델링}}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\section{기본 정의}
+
+target secret을 $s$라 하고, $s$의 \textbf{lv-1 rep pair}를 
+$$(s_1,s_2) {\textrm{~where~}} s=s_1-s_2,~\mathrm{HW}(s_1)=\mathrm{HW}(s_2)=w^{(1)}$$
+라 한다. 
+$(s_1,s_2)$와 $(-s_2,-s_1)$는 항상 같이 따라다니므로 이러한 pair(의 class)는 $R_1/2$개 where $R_1=\texttt{ambiguity}(d,h,w^{(1)})$이다. 
+
+\section{성공 확률 모델링}
+
+\paragraph{Per-pair 성공확률.}
+하나의 $s$의 lv-1 rep-pair $(s_1,s_2)$로 $s$가 복구되는
+\emph{per-pair 성공}을 세 사건의 곱으로 본다: (1) 첫 원소가 top NCF로 $\tilde S_1$에 살아남고, (2) 둘째 원소도 (첫째에 조건부로) 살아남고, (3) 둘이 bottom NCF에서 제대로 찾아져서 $s$를 복구. 수식으로는,
+\[
+  p_{\mathrm{pair}}
+  = \underbrace{\Pr[s_1\in\tilde S_1]}_{\text{(1) }s_1\text{ 생존}}
+  \cdot \underbrace{\Pr[s_2\in\tilde S_1\mid s_1\in\tilde S_1]}_{\text{(2) }s_2\text{ 생존(조건부)}}
+  \cdot \underbrace{p_{\mathrm{ncf}}^{(1)}}_{\text{(3) bottom 복구}} .
+\]
+
+그런데 $s$의 lv-1 rep-pair $(s_1,s_2)$는 $R_1/2$개 있으므로, 총 성공할 pair의 개수를 $B(R_1/2,\,p_{\mathrm{pair}})$로 모델링할 수 있음.\footnote{$[Ms]$ uniform 가정 필요}
+공격 성공 확률은 명백히 
+\[
+  \Psuc=\Pr[B(R_1/2,\,p_{\mathrm{pair}}) > 0] = 1-(1-p_{\mathrm{pair}})^{R_1/2}
+  \;\approx\; 1-\exp\!\Bigl(-\tfrac{R_1}{2}\,p_{\mathrm{pair}}\Bigr),
+\]
+마지막은 $p_{\mathrm{pair}}\ll1,\ R_1/2\gg1$에서의 표준 근사 $1-(1-p)^n\approx1-e^{-np}$이다.
+
+\subsection*{참고: 모델이 완전히 일치한다고 말한 그래프는 심각한 거짓말임}
+$\mathbb{E}[\Nsurv]=(R_1/2)\,\Pr[s_1\in\tilde S_1]\,\Pr[s_2\in\tilde S_1\mid s_1\in\tilde S_1]$, 즉 top을 통과한 pair 수의 기댓값인데, 이를 실험을 통해 실제로 측정한 값임.. 게다가 $\beta$도 close-formula로 계산한 게 아니라 $(q,\text{config})$에서 여러 run을 모아 $\Pr[\text{suc}\mid \Nsurv=n]=1-(1-\beta)^n$ 아래에 best-fitting하는 $\beta$한 것임. 
+
+\section{세 확률의 닫힌형 (목표)}\label{sec:cf}
+
+모델의 본질은 per-pair 성공확률
+$p_{\mathrm{pair}}=\Pr[s_1\in\tilde S_1]\cdot\Pr[s_2\in\tilde S_1\mid s_1\in\tilde S_1]\cdot p_{\mathrm{ncf}}^{(1)}$이고,
+목표는 \emph{이 세 인자 각각의 닫힌형}이다. 각 후보와 검증 상태(\S\ref{sec:hyp})를 정리한다.
+
+\subsection*{(1) $\Pr[s_1\in\tilde S_1]$ --- 한 원소의 top 생존}
+독립인 두 사건의 곱으로 표현함
+\begin{center}
+\textbf{box}($Ms_1$이 Lv 1 Constraint 만족) $\times$ \textbf{rec}(Lv 2 NCF가 $s_1$를 찾음).
+\end{center}
+\[
+  \Pr[s_1\in\tilde S_1]=\Pr[\mathrm{box}(s_1)]\cdot\Prrec,\qquad
+  \Pr[\mathrm{box}(s_1)]=\prod_{j=1}^{r_1}\frac{\min(2\ell^{(1)},q_j)}{q_j}=\frac{1}{\mathrm{vol\_ratio}},
+\]
+\[
+  \Prrec=1-\bigl(1-p_{sp}^{(2)}\,\padm^{(2)}\phash^{(2)}\bigr)^{R_2},\qquad
+  p_{sp}^{(2)}=(|S_2|/|W_2|)^2 .
+\]
+
+\begin{itemize}
+  \item \textbf{검증: 미확정.} 직접 측정한 $\Pr[\mathrm{box}(s_1)]$로 검사하면 큰 $q$에서
+$\Pr[s_1\in\tilde S_1]>\Pr[\mathrm{box}(s_1)]$(필요조건 위배, 추정 $\Prrec>1$)로 box$\times$rec 분해가
+자기모순(\S\ref{sec:hyp}, H1).
+\end{itemize}
+
+\subsection*{(2) $\Pr[s_2\in\tilde S_1\mid s_1\in\tilde S_1]$ --- 둘째 원소의 조건부 top 생존}
+$s_2=s_1-s$, $[Ms]\approx e$라 $[Ms_1]\approx[Ms_2]$. box 조건부 $\times$ rec 조건부로 본다:
+\[
+  \Pr[s_2\in\tilde S_1\mid s_1\in\tilde S_1]
+  \approx \underbrace{\Pr[\mathrm{box}(s_2)\mid\mathrm{box}(s_1)]}_{\text{(2a)}}
+          \cdot\underbrace{\Pr[\mathrm{rec}(s_2)\mid\mathrm{rec}(s_1)]}_{\text{(2b)}} .
+\]
+\begin{itemize}
+\item \textbf{(2a) 확정:} $\displaystyle\Pr[\mathrm{box}(s_2)\mid\mathrm{box}(s_1)]=\prod_{j=1}^{r_1}\Bigl(1-\frac{\mathbb{E}|[Ms]_j|}{2\ell^{(1)}}\Bigr)$:
+실험할 필요 없이 수식적으로 맞음.
+\item \textbf{(2b) 미상:} $s_1$이 $\tilde{S}_1$에서 찾아진 경우 $s_2$도 그러할 확률. 일단 독립을 가정하면 어떤가 싶음.
+\end{itemize}
+
+
+\subsection*{(3) $p_{\mathrm{ncf}}^{(1)}$ --- bottom 복구}
+두 원소가 $\tilde S_1$에 있을 때 bottom NCF가 성공하여 $s$를 출력: 구조 후보는 $\padm^{(1)}\phash^{(1)}$.
+
+\begin{itemize}
+\item \textbf{검증: 미해결.} 데이터 역산 $\hat p_{\mathrm{ncf}}^{(1)}\approx0.8$이 $\padm^{(1)}\phash^{(1)}\approx0.2$--$0.6$보다
+크다(\S\ref{sec:hyp}, H2). within-pair 상관(adm, coll이 같은 $e$의 단조함수)으로 marginal 곱보다
+$1.2$--$2.3\times$ 커짐은 확인됐으나, $\hat p_{\mathrm{ncf}}^{(1)}$까지 완전히 메우진 못한다.
+\end{itemize}
+
+\section{가설 검증 실험}\label{sec:hyp}
+
+per-pair 성공확률 $p_{\mathrm{pair}}=\Pr[s_1\in\tilde S_1]\cdot\Pr[s_2\in\tilde S_1\mid s_1\in\tilde S_1]\cdot p_{\mathrm{ncf}}^{(1)}$의
+세 인자(\S\ref{sec:cf})에 대해, 닫힌형이 의심스러운 두 가지를 실험으로 조사한다
+(box 상수 offset 의심은 의도적으로 제외; 둘째 원소의 box 조건부 확률
+$\Pr[\mathrm{box}(s_2)\mid\mathrm{box}(s_1)]$의 닫힌형은 이미 확정되어 \S\ref{sec:cf}(2a)에 반영했다).
+\begin{itemize}\setlength\itemsep{2pt}
+  \item \textbf{H1} --- $\Pr[s_1\in\tilde S_1]$(및 조건부 $\Pr[s_2\in\tilde S_1\mid s_1\in\tilde S_1]$)을
+  \textbf{box$\times$rec로 분해}하는 것이 맞는가? (증상: $\Prrec$를 조건부 생존의 모델로 쓰면 $q$-의존 편향.)
+  \item \textbf{H2} --- bottom 복구 $p_{\mathrm{ncf}}^{(1)}$가 자연스러운 근사 $\padm^{(1)}\phash^{(1)}$로
+  표현되는가? (의심: 실측이 그 곱보다 큼.)
+\end{itemize}
+
+핵심 도구는 독립 실행 프로그램 \texttt{box\_experiment.cpp}로, 매 instance마다 target의 lv-1 rep pair
+$(s_1,s_2)$를 샘플해 \emph{projection만} 계산한다(공격 NCF는 돌리지 않음). 각 원소 $x$의
+top-box 사건을 $\mathrm{box}(x)=[\,\|[Mx]\|_\infty^{(r_1)}\le\ell^{(1)}\,]$로 정의하고
+($r_1$개 search 좌표의 $\inf$-norm; 이것이 top NCF의 near-collision 수용 조건),
+$10^6$ 샘플 규모로 $\Pr[\mathrm{box}(s_1)]$와 $\Pr[\mathrm{box}(s_2)\mid\mathrm{box}(s_1)]$를 직접 측정했다.
+
+\medskip\noindent
+\textbf{결론 요약: H1\,$\cdot$\,H2 모두 미해결로 남는다.} 
+
+\subsection{H1 (미해결, 철회): 분해 $\Pr[s_1\in\tilde S_1]=\Pr[\mathrm{box}(s_1)]\cdot\Pr[\mathrm{rec}]$가 자기모순}
+
+직접 측정한 $\Pr[\mathrm{box}(s_1)]$와 $\Pr[s_1\in\tilde S_1]$로 분해를 검사한다.
+$\mathrm{box}$가 생존의 \emph{필요조건}이므로 반드시 $\Pr[s_1\in\tilde S_1]\le\Pr[\mathrm{box}(s_1)]$여야 한다.
+그런데 큰 $q$에서 이게 \textbf{위배}된다(아래 baseline, $\Pr[s_1\in\tilde S_1]/\Pr[\mathrm{box}(s_1)]>1$;
+측정 노이즈 $\sim$1.3\%를 넘는 $10$--$20\%$ 위반).
+
+\begin{center}\small
+\begin{tabular}{rrrrrr}
+\toprule
+$q$ & $r_1$ & $\Pr[s_1\in\tilde S_1]$ & $\Pr[\mathrm{box}(s_1)]$ & $\dfrac{\Pr[s_1\in\tilde S_1]}{\Pr[\mathrm{box}(s_1)]}$ & 모델 $\Pr[\mathrm{rec}]$\\
+\midrule
+10 & 14 & 0.00037 & 0.00138 & 0.27 & 0.044\\
+16 &  9 & 0.00149 & 0.00224 & 0.66 & 0.396\\
+24 &  7 & 0.00092 & 0.00100 & 0.92 & 0.730\\
+34 &  5 & 0.00227 & 0.00206 & \textbf{1.10}\,$(>1!)$ & 0.848\\
+50 &  4 & 0.00218 & 0.00181 & \textbf{1.20}\,$(>1!)$ & 0.896\\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent
+가운데 비율은 분해가 맞다면 $\Pr[\mathrm{rec}]$이어야 하는데, 큰 $q$에서 $1$을 넘어 \emph{확률이 될 수 없다}.
+또 이 추정 $\Pr[\mathrm{rec}]$은 모델식 $\Pr[\mathrm{rec}]=1-(1-p_{sp}^{(2)}\padm^{(2)}\phash^{(2)})^{R_2}$와
+작은 $q$에서 최대 $6\times$ 어긋난다(즉 모델식$=\Pr[\mathrm{rec}]$도 성립 안 함).
+
+\noindent\textbf{결론(H1, 철회):} 초안의 ``rec 상관 boost $\sim5\times$''는 $\Pr[\mathrm{rec}]$을
+모델식으로 \emph{잘못} 놓고 계산한 artifact였다(자기일관된 $\Pr[s_1\in\tilde S_1]/\Pr[\mathrm{box}(s_1)]$을
+쓰면 boost가 $<1$로 부호가 뒤집힘). $\Pr[s_2\in\tilde S_1\mid s_1\in\tilde S_1]$의 $q$-편향을
+box/rec로 깨끗이 분해하는 데 \textbf{실패}했다. 미해결.
+
+\subsection{H2 (미해결): $\hat p_{\mathrm{ncf}}^{(1)}\gg\padm^{(1)}\phash^{(1)}$의 이유 미상}
+
+데이터에서 역산한 per-pair 완성확률
+$\hat p_{\mathrm{ncf}}^{(1)}=-\ln(1-\text{Real})/\mathbb{E}[\Nsurv]^{\mathrm{emp}}\approx0.8$ (GOAL의
+$\Pr[\text{suc}\mid\Nsurv=n]=1-(1-\beta)^n$ 직접 fit과도 일치)은 자연스러운 후보 $\padm^{(1)}\phash^{(1)}\approx0.2$--$0.6$보다
+\emph{크다}. 그런데 $\phash^{(1)}$은 이미 $R_{\mathrm{lsh}}$ 반복까지 포함해
+$\mathbb{E}_{e}[1-(1-p_c(e))^{R_{\mathrm{lsh}}}]$로 측정 추정한 값이라(좌표곱 $p_c(e)=\prod_j(1-|e_j|/b_j)_+$),
+임의로 $\approx1$로 둘 수 없다.
+
+\begin{center}\small
+\begin{tabular}{rrrrrr}
+\toprule
+$q$ & $r_1$ & $\hat p_{\mathrm{ncf}}^{(1)}$ & $\padm^{(1)}$ & $\phash^{(1)}$ & $\padm^{(1)}\phash^{(1)}$\\
+\midrule
+10 & 14 & 0.705 & 0.840 & 0.253 & 0.213\\
+16 &  9 & 0.814 & 0.823 & 0.431 & 0.354\\
+24 &  7 & 0.842 & 0.850 & 0.519 & 0.441\\
+34 &  5 & 0.757 & 0.868 & 0.629 & 0.546\\
+50 &  4 & 0.857 & 0.898 & 0.679 & 0.610\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent\textbf{결론(H2, 미해결):} $\hat p_{\mathrm{ncf}}^{(1)}\approx0.8$이 $\padm^{(1)}\phash^{(1)}\approx0.3$보다
+큰 이유에 대해 \emph{검증된 설명이 없다}. 
+이는 사실 ``per-pair 완성확률을 $\padm^{(1)}\phash^{(1)}$로 계산하면 과소추정''이라는 것으로,
+Compressed가 Real을 과소추정하던 현상이 per-pair 수준에서 재등장한 것이다.
+
+\begin{summarybox}
+\noindent\textbf{종합(가설 검증).} (H3은 확정되어 \S\ref{sec:cf}(2a)로 옮김.)
+\begin{itemize}\setlength\itemsep{1pt}
+  \item \textbf{H1 (미해결/철회):} $\Pr[s_1\in\tilde S_1]=\Pr[\mathrm{box}(s_1)]\cdot\Pr[\mathrm{rec}]$ 분해가
+  자기모순($\Pr[s_1\in\tilde S_1]>\Pr[\mathrm{box}(s_1)]$, 비율 $>1$). ``rec boost'' 철회.
+  \item \textbf{H2 (미해결):} $\hat p_{\mathrm{ncf}}^{(1)}\approx0.8\gg\padm^{(1)}\phash^{(1)}\approx0.3$, 이유 미상.
+  두 후보 설명(반복$\to$1, $e$-공유) 모두 철회.
+\end{itemize}
+\end{summarybox}
+
+\end{document}

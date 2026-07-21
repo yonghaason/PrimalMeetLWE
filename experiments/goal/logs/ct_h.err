@@ -1,0 +1,12 @@
+[h8w16] q=10 tgtX=0.00021875 randX=3.125e-05 modelX=0.0411288 tgtsurv=0.000171875 randsurv=3.125e-05
+[h8w16] q=12 tgtX=0.000203125 randX=0.00021875 modelX=0.124892 tgtsurv=0.000140625 randsurv=0.00021875
+[h8w16] q=14 tgtX=0.00021875 randX=9.375e-05 modelX=0.254815 tgtsurv=0.00015625 randsurv=6.25e-05
+[h8w16] q=16 tgtX=9.375e-05 randX=9.375e-05 modelX=0.42926 tgtsurv=6.25e-05 randsurv=6.25e-05
+[h8w16] q=18 tgtX=0.000109375 randX=0.00021875 modelX=0.632927 tgtsurv=9.375e-05 randsurv=9.375e-05
+[h8w16] q=20 tgtX=0.000109375 randX=0.00028125 modelX=0.844142 tgtsurv=9.375e-05 randsurv=0.00015625
+[h8w16] q=24 tgtX=0.00059375 randX=0.00021875 modelX=1.18482 tgtsurv=0.00034375 randsurv=0.00015625
+[h8w16] q=28 tgtX=0.000578125 randX=0.0005 modelX=1.40763 tgtsurv=0.000390625 randsurv=0.00028125
+[h8w16] q=34 tgtX=0.000703125 randX=0.00103125 modelX=1.67724 tgtsurv=0.00040625 randsurv=0.00046875
+[h8w16] q=42 tgtX=0.0001875 randX=0.00025 modelX=1.80192 tgtsurv=7.8125e-05 randsurv=9.375e-05
+[h8w16] q=50 tgtX=0.00046875 randX=0.000875 modelX=2.01313 tgtsurv=0.00021875 randsurv=0.00034375
+[h8w16] DONE -> /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/childtype_h8w16.csv

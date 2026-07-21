@@ -1,0 +1,2 @@
+- [No repeat permission prompts](no-repeat-permission-prompts.md) — user wants similar Bash commands allowlisted, not re-prompted
+- [Readable math in chat](readable-math-in-chat.md) — plain-text math in chat replies, not raw LaTeX (LaTeX only inside compiled files)

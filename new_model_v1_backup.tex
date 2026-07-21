@@ -1,0 +1,594 @@
+\documentclass[11pt]{article}
+
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{kotex}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{hyperref}
+\usepackage{xurl}
+\usepackage{enumitem}
+\usepackage{tcolorbox}
+\urlstyle{same}
+
+\definecolor{boxgray}{RGB}{247,247,247}
+\definecolor{deepblue}{RGB}{20,70,130}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=deepblue,
+  urlcolor=deepblue,
+  citecolor=deepblue
+}
+
+\setlist[itemize]{leftmargin=1.5em}
+\setlist[enumerate]{leftmargin=1.5em}
+
+\newtcolorbox{summarybox}{
+  colback=boxgray,
+  colframe=black!15,
+  boxrule=0.5pt,
+  arc=2pt,
+  left=7pt,
+  right=7pt,
+  top=7pt,
+  bottom=7pt
+}
+
+\newcommand{\Rone}{R_1}
+\newcommand{\Rtwo}{R_2}
+\newcommand{\prep}{p_{\mathrm{rep}}}
+\newcommand{\padm}{p_{\mathrm{adm}}}
+\newcommand{\pncf}{p_{\mathrm{ncf}}}
+\newcommand{\phash}{p_{\mathrm{hash}}}
+\newcommand{\Psuc}{p_{\mathrm{suc}}}
+\newcommand{\Ntop}{N_{\mathrm{top}}}
+\newcommand{\Xtop}{X_{\mathrm{top}}}
+\newcommand{\Ex}{\mathbb{E}}
+\renewcommand{\Pr}{\mathbb{P}}
+
+\title{\textbf{PrimalMeetLWE 성공확률: Thinned-Poisson 모델\\[2pt]
+\large Real--이론 gap의 event-level 분해}}
+\author{}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{summarybox}
+\noindent
+이 문서는 \texttt{primal\_meet\_lwe\_discussion\_summary.tex}의 후속으로,
+``\emph{Real과 이론 성공확률의 gap이 어느 사건 단계에서 생기는가}''를
+event-level로 분해한 결과를 정리한다. 전용 계측 binary
+\texttt{build/meet\_lwe\_matrix\_goal}(원본 \texttt{meet\_lwe\_matrix.cpp}은 미수정)로
+\(\mathtt{repeat}=2000\), \(\mathtt{seed}=2024\)에서 측정했다.
+핵심 결과는 다음 한 줄이다:
+\[
+  \boxed{\;\Psuc^{\mathrm{Real}} \;\approx\; 1-\exp\!\bigl(-\beta\cdot \Ex[\Ntop]\bigr),
+  \qquad \beta\approx 0.8\;}
+\]
+이 \emph{thinned-Poisson} 식은 \textbf{9개 config \(\times\) q-scan(99점)}과 q/r1를 분리한 Scan A/B를 합한
+전 구간에서 Real을 \(\bigl|\text{thin}-\text{Real}\bigr|\) 평균 \(0.005\), 최대 \(0.018\)로 재현하며(대부분
+Wilson 95\% 신뢰구간 이내), 같은 점에서 기존 Compressed는 최대 \(0.36\) 빗나간다.
+\emph{(전체 q-scan은 repeat=2000, 대표점(\S\ref{sec:rep})은 repeat=5000 재실행으로 확인.)}
+\end{summarybox}
+
+\tableofcontents
+
+\section{배경과 목표}
+
+\texttt{primal\_meet\_lwe\_discussion\_summary.tex}에서 정리한 네 모델
+(Original, Compressed, Many, Real) 중, Compressed가 closed-form이면서 Real에 가장 가깝다는
+것이 관찰되었으나 \emph{왜} 가까운지(또는 작은 \(q\)에서 왜 크게 빗나가는지)는 미해결이었다.
+본 문서의 목표는 최종 성공확률 하나가 아니라 다음 사건 사슬로 gap을 분해하는 것이다:
+\[
+  \text{eligibility } (C_j)\ \to\ \text{top survival } (T_j)\ \to\ \text{bottom success } (B_j)\ \to\ \text{class aggregation}.
+\]
+
+\section{사건 정의와 분해 골격}
+
+target \(s\)에 대한 level-1 witness class \(j\)(대칭 representation으로 묶은 child 쌍
+\(\{a,\,a-s\}\); 클래스 수 \(K=\Rone/2\))에 대해 다음 사건을 정의한다.
+\begin{description}[leftmargin=2.6em,style=nextline]
+  \item[\(T_j\)] 클래스의 두 child가 모두 top stage 이후 survivor set에 존재.
+  \item[\(B_j\)] top-complete 클래스가 bottom NCF로 최종 secret \(s\)를 출력.
+  \item[\(\Ntop\)] \(T_j\)를 만족하는 클래스 수 \(=\sum_j \mathbf{1}[T_j]\).
+\end{description}
+공유 randomness \(Z=(e,\,S_{\mathrm{top}},\,H)\)(error, top list, LSH hash)에 대해 정확한 성공확률은
+\[
+  \Psuc^{\mathrm{Real}} = \Pr_Z\!\Bigl[\,\exists\, j:\ T_j(Z)\wedge B_j(Z)\,\Bigr].
+\]
+본 문서의 핵심 분해는 다음 두 모수다:
+\[
+  \Ex[\Ntop] = K\cdot \Pr[T_j],
+  \qquad
+  \beta = \Pr\!\bigl[B_j \,\big|\, T_j\bigr]\ (\text{per-class bottom 성공확률}).
+\]
+\(\Ntop\)이 Poisson이고 클래스별 bottom이 거의 독립이면
+\(\Psuc^{\mathrm{Real}}\approx 1-\exp(-\beta\,\Ex[\Ntop])\)가 된다. 아래에서 이 두 전제를
+직접 검증한다.
+
+\section{\texorpdfstring{$\Ntop$}{Ntop}의 분포: Poisson 검증}
+\label{sec:ntop}
+
+run마다 \(\Ntop\)을 세어 mean, variance, factorial moment, \(\Pr[\Ntop=0]\)을 측정했다
+(\texttt{count\_target\_level1\_classes}). 대표 결과(baseline)를 보인다.
+
+\begin{center}\small
+\begin{tabular}{rrrrrrr}
+\toprule
+\(q\) & \(r_1\) & mean & var & var/mean & \(\Pr[\Ntop{=}0]\) vs \(e^{-\mu}\) & \(\Ex[N(N{-}1)]\) vs \(\mu^2\)\\
+\midrule
+10 & 14 & 0.159 & 0.173 & 1.086 & 0.857 / 0.853 & 0.039 / 0.025\\
+16 &  9 & 1.871 & 2.053 & 1.097 & 0.176 / 0.154 & 3.683 / 3.501\\
+24 &  7 & 1.729 & 1.704 & 0.985 & 0.174 / 0.177 & 2.964 / 2.989\\
+34 &  5 & 5.248 & 5.678 & 1.082 & 0.007 / 0.005 & 27.97 / 27.54\\
+50 &  4 & 5.688 & 5.890 & 1.036 & 0.006 / 0.003 & 32.55 / 32.35\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+33점 전체에서 \(\mathrm{var}/\mathrm{mean}\in[0.88,1.14]\)(평균 \(\approx1.04\)),
+\(\Pr[\Ntop{>}0]\approx 1-e^{-\mu}\), \(\Ex[N(N{-}1)]\approx \mu^2\)이다.
+\[
+  \boxed{\ \Ntop \approx \text{Poisson}(\Ex[\Ntop])\ \text{(약한 양의 over-dispersion)}\ }
+\]
+covariance proxy \(\Ex[N(N{-}1)]-\mu^2\)은 작은 양수 $\Rightarrow$ 클래스 간 \emph{약한 양의 상관}
+(FKG 방향과 부합). under-dispersion은 \(\mathtt{tiny},q{=}50\) (\(r_1{=}1\), 포화)에서만 나타나는
+finite-size 현상이다.
+
+\section{\texorpdfstring{$\Pr[\text{success}\mid \Ntop=n]$}{Pr[suc|Ntop=n]}와 bottom 성공확률 \texorpdfstring{$\beta$}{beta}}
+\label{sec:beta}
+
+run을 \(\Ntop=n\)별로 나누어 조건부 성공확률을 측정하고
+\(\Pr[\text{suc}\mid\Ntop{=}n]=1-(1-\beta)^n\)을 MLE로 적합했다.
+
+\begin{center}\small
+\begin{tabular}{rrrrr}
+\toprule
+config & \(q\) & 적합 \(\beta\) & \(\Pr[\text{suc}\mid\Ntop{>}0]\) & 최대 잔차(runs\(\ge\)20)\\
+\midrule
+baseline & 10 & 0.714 & 0.734 & 0.082\\
+baseline & 16 & 0.816 & 0.928 & 0.005\\
+baseline & 24 & 0.838 & 0.930 & 0.002\\
+tiny     & 16 & 0.699 & 0.813 & 0.015\\
+h8w16    & 16 & 0.834 & 0.883 & 0.005\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+\(1-(1-\beta)^n\) 형태가 거의 완벽히 적합되고(대부분 잔차 \(<0.02\)),
+per-class \(\beta\approx 0.71\sim0.90\)이다. 결정적으로 \(\Pr[\text{suc}\mid\Ntop{=}1]\)이
+\(\sim0.6\sim0.87\)에 불과하다.
+\[
+  \boxed{\ \text{bottom은 ``class 하나면 자동''이 아니라 per-class } \beta\approx0.8\ \text{의 \emph{누적}}\ }
+\]
+높은 \(\Pr[\text{suc}\mid\Ntop{>}0]\)은 bottom이 자동이어서가 아니라 \(\Ntop\)이 종종 \(\ge2\)라
+\(\beta\)가 누적되기 때문이다. 이는 이전 논의의 ``top을 통과하면 bottom은 거의 자동''이라는
+서술을 \emph{수정}한다.
+
+\section{후보식과 Real의 일치}
+\label{sec:cand}
+
+\texttt{primal\_meet\_lwe\_discussion\_summary.tex}의 q-scan 표와 같은 형식으로, 각 모델 예측을
+Real과 나란히 비교한다(baseline, repeat=2000). \textbf{thin}\,\(=1-e^{-\beta\Ex[\Ntop]}\).
+
+\begin{center}\small
+\begin{tabular}{rrrrcr}
+\toprule
+\(q\) & Original & Compressed & Many & \textbf{thin} & Real\\
+\midrule
+10 & 0.002 & 0.002 & 0.001 & \textbf{0.107} & 0.105 \\
+12 & 0.007 & 0.028 & 0.006 & \textbf{0.285} & 0.282 \\
+14 & 0.015 & 0.066 & 0.020 & \textbf{0.272} & 0.273 \\
+16 & 0.029 & 0.480 & 0.187 & \textbf{0.783} & 0.764 \\
+18 & 0.041 & 0.315 & 0.174 & \textbf{0.471} & 0.462 \\
+20 & 0.062 & 0.593 & 0.418 & \textbf{0.706} & 0.692 \\
+24 & 0.103 & 0.719 & 0.633 & \textbf{0.765} & 0.768 \\
+28 & 0.150 & 0.913 & 0.857 & \textbf{0.925} & 0.918 \\
+34 & 0.214 & 0.989 & 0.971 & \textbf{0.990} & 0.987 \\
+42 & 0.256 & 0.807 & 0.770 & \textbf{0.804} & 0.796 \\
+50 & 0.319 & 0.994 & 0.987 & \textbf{0.992} & 0.991 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+\textbf{thin} 열이 Real과 거의 같은 반면 Original/Compressed/Many는 (특히 작은 \(q\)에서)
+크게 떨어진다. 같은 데이터를 곡선으로 보면 더 분명하다.
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.92\textwidth, height=6.4cm,
+  xlabel={modulus \(q\)}, ylabel={success probability},
+  xmin=9, xmax=51, ymin=-0.02, ymax=1.05,
+  legend pos=south east, legend cell align=left,
+  grid=both, grid style={black!8},
+  tick label style={font=\small}, label style={font=\small},
+  legend style={font=\small},
+]
+% Real (ground truth, thick with markers)
+\addplot[black, very thick, mark=*, mark size=1.6pt] coordinates {
+ (10,0.1050)(12,0.2820)(14,0.2730)(16,0.7645)(18,0.4620)(20,0.6915)(24,0.7680)(28,0.9185)(34,0.9865)(42,0.7960)(50,0.9905)};
+\addlegendentry{Real}
+% thin (our model)
+\addplot[blue, thick, mark=triangle*, mark size=1.6pt] coordinates {
+ (10,0.1074)(12,0.2851)(14,0.2717)(16,0.7829)(18,0.4707)(20,0.7055)(24,0.7653)(28,0.9255)(34,0.9898)(42,0.8040)(50,0.9925)};
+\addlegendentry{thin \(=1-e^{-\beta\Ex[\Ntop]}\)}
+% Compressed
+\addplot[red, dashed, mark=square, mark size=1.4pt] coordinates {
+ (10,0.0021)(12,0.0280)(14,0.0660)(16,0.4797)(18,0.3145)(20,0.5928)(24,0.7193)(28,0.9134)(34,0.9887)(42,0.8073)(50,0.9935)};
+\addlegendentry{Compressed}
+% Many
+\addplot[orange!80!black, dotted, thick, mark=o, mark size=1.4pt] coordinates {
+ (10,0.0006)(12,0.0061)(14,0.0205)(16,0.1866)(18,0.1740)(20,0.4185)(24,0.6328)(28,0.8568)(34,0.9714)(42,0.7696)(50,0.9868)};
+\addlegendentry{Many}
+\end{axis}
+\end{tikzpicture}
+\\[-2pt]
+{\small 그림: baseline. \textbf{thin}(파랑 삼각형)이 Real(검정)을 거의 덮는 반면,
+Compressed(빨강 점선)·Many(주황 점선)는 비포화 \(q\)에서 크게 아래로 처진다.}
+\end{center}
+
+같은 비교를 다른 두 config(\(\Rone\)이 작은 \texttt{tiny}, 큰 \texttt{h8w16})에서도 그린다.
+세 config 모두 동일한 패턴: \textbf{thin}만 Real을 추종한다.
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.5\textwidth, height=5.2cm, title={\small tiny (작은 \(\Rone\))},
+  xlabel={\(q\)}, ylabel={\(\Psuc\)}, xmin=9, xmax=51, ymin=-0.02, ymax=1.05,
+  legend pos=south east, legend cell align=left, grid=both, grid style={black!8},
+  tick label style={font=\footnotesize}, label style={font=\footnotesize},
+  legend style={font=\tiny}, title style={font=\small},
+]
+\addplot[black, very thick, mark=*, mark size=1.2pt] coordinates {
+ (10,0.1445)(12,0.3295)(14,0.4065)(16,0.5280)(18,0.7170)(20,0.8965)(24,0.7715)(28,0.9545)(34,0.8940)(42,0.8045)(50,0.9880)};
+\addlegendentry{Real}
+\addplot[blue, thick, mark=triangle*, mark size=1.2pt] coordinates {
+ (10,0.1494)(12,0.3402)(14,0.4157)(16,0.5402)(18,0.7248)(20,0.9088)(24,0.7846)(28,0.9624)(34,0.9016)(42,0.8062)(50,0.9969)};
+\addlegendentry{thin}
+\addplot[red, dashed, mark=square, mark size=1.0pt] coordinates {
+ (10,0.0079)(12,0.1102)(14,0.2665)(16,0.4871)(18,0.7684)(20,0.9397)(24,0.8285)(28,0.9792)(34,0.9328)(42,0.8379)(50,0.9992)};
+\addlegendentry{Compressed}
+\addplot[orange!80!black, dotted, thick, mark=o, mark size=1.0pt] coordinates {
+ (10,0.0036)(12,0.0472)(14,0.1204)(16,0.2754)(18,0.6708)(20,0.9105)(24,0.8140)(28,0.9742)(34,0.9250)(42,0.8282)(50,0.9988)};
+\addlegendentry{Many}
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.5\textwidth, height=5.2cm, title={\small h8w16 (큰 \(\Rone\))},
+  xlabel={\(q\)}, ylabel={\(\Psuc\)}, xmin=9, xmax=51, ymin=-0.02, ymax=1.05,
+  legend pos=south east, legend cell align=left, grid=both, grid style={black!8},
+  tick label style={font=\footnotesize}, label style={font=\footnotesize},
+  legend style={font=\tiny}, title style={font=\small},
+]
+\addplot[black, very thick, mark=*, mark size=1.2pt] coordinates {
+ (10,0.1570)(12,0.4005)(14,0.3935)(16,0.4710)(18,0.6105)(20,0.8280)(24,0.8735)(28,0.9640)(34,0.9955)(42,0.8210)(50,0.9930)};
+\addlegendentry{Real}
+\addplot[blue, thick, mark=triangle*, mark size=1.2pt] coordinates {
+ (10,0.1598)(12,0.4074)(14,0.3919)(16,0.4715)(18,0.6167)(20,0.8359)(24,0.8815)(28,0.9694)(34,0.9959)(42,0.8191)(50,0.9918)};
+\addlegendentry{thin}
+\addplot[red, dashed, mark=square, mark size=1.0pt] coordinates {
+ (10,0.0031)(12,0.0406)(14,0.0934)(16,0.1917)(18,0.4065)(20,0.6933)(24,0.8255)(28,0.9585)(34,0.9948)(42,0.7923)(50,0.9896)};
+\addlegendentry{Compressed}
+\addplot[orange!80!black, dotted, thick, mark=o, mark size=1.0pt] coordinates {
+ (10,0.0009)(12,0.0087)(14,0.0282)(16,0.0635)(18,0.2127)(20,0.4662)(24,0.7126)(28,0.8978)(34,0.9766)(42,0.7423)(50,0.9768)};
+\addlegendentry{Many}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+
+\noindent
+세 후보의 33점 종합 오차:
+
+\begin{center}\small
+\begin{tabular}{lccc}
+\toprule
+이름 & 식 & 평균 \(|{\cdot}-\mathrm{Real}|\) & 최대\\
+\midrule
+Compressed (기존) & \(\Psuc^{\mathrm{comp}}\) & 0.12 & 0.36\\
+Top-existence & \(1-e^{-\Ex[\Ntop]}\) & 0.04 & 0.09\\
+\textbf{Thinned Poisson} & \(1-e^{-\beta\,\Ex[\Ntop]}\) & \textbf{0.007} & \textbf{0.018}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+Top-existence(\(\beta{=}1\))는 항상 약간 낙관(over), Compressed는 비포화에서 크게 undershoot,
+thinned는 거의 unbiased(대부분 Wilson CI 이내)다.
+
+\section{Ablation: ``잘 맞음''은 정확함인가 오류상쇄인가}
+\label{sec:ablation}
+
+thinned 프레임 \(\lambda=\Ex[\Ntop]\cdot\beta\)에서 top/bottom 모수를 단계 교체한다.
+
+\begin{center}\small
+\begin{tabular}{llccccc}
+\toprule
+& & \multicolumn{2}{c}{모수 출처} & & &\\
+\cmidrule(lr){3-4}
+variant & 의미 & top \(\Ex[\Ntop]\) & bottom \(\beta\) & \multicolumn{3}{c}{예: baseline}\\
+\midrule
+M0 & \(\approx\)Compressed & model & model(\(2\cdot bf\)) & \multicolumn{3}{c}{\(q{=}16{:}\ 0.49\)}\\
+M1 & top만 보정 & \textbf{emp} & model & \multicolumn{3}{c}{\(q{=}16{:}\ \mathbf{0.002}\)}\\
+M2 & top+bottom 보정 & emp & \textbf{emp} & \multicolumn{3}{c}{\(q{=}16{:}\ 0.78\approx\mathrm{Real}\)}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+\(M0\)은 실제 Compressed와 전 구간 일치하고($\Rightarrow$ Compressed \(=\) model
+\(\Ex[\Ntop]\)\,\emph{과대} \(\times\) model bottom \emph{과소}의 곱),
+\(M1\)(top만 empirical로 보정)은 \(\sim0\)으로 붕괴한다.
+\[
+  \boxed{\ \text{Compressed가 가끔 Real과 맞는 것은 정확함이 아니라 두 거대한 오차의 \emph{상쇄}}\ }
+\]
+즉 model \(\Ex[\Ntop]\)을 \(60\sim6000\times\) 과대추정하고 bottom local factor를 같은 배율로
+과소추정하여 곱이 우연히 맞는 것이며, \(\prep^{(1)}\)을 클래스마다 곱하는 것은 misallocation이다.
+
+\section{Scan A/B: \texorpdfstring{$q$}{q}와 \texorpdfstring{$r_1$}{r1}의 분리}
+\label{sec:scan}
+
+기존 q-scan은 \(q\)와 \(r_1\)이 함께 변해 원인 분리가 어렵다. \texttt{-{}-r1-override}로 분리했다.
+
+\begin{center}\small
+\begin{tabular}{rrrrrr}
+\multicolumn{6}{l}{\textbf{Scan A} (\(q{=}16\) 고정, \(r_1\) 수동, baseline)}\\
+\toprule
+\(r_1\) & Real & \(\Ex[\Ntop]\) & \(\beta\) & thinned & \(\prep^{(1)}\)\\
+\midrule
+ 8 & 0.989 & 6.78 & 0.763 & 0.994 & \(3.8\mathrm{e}{-}3\)\\
+ 9 & 0.765 & 1.87 & 0.816 & 0.783 & \(1.2\mathrm{e}{-}3\)\\
+10 & 0.323 & 0.49 & 0.822 & 0.330 & \(3.5\mathrm{e}{-}4\)\\
+12 & 0.025 & 0.03 & 0.875 & 0.024 & \(2.2\mathrm{e}{-}5\)\\
+14 & 0.001 & 0.001 & --- & 0.001 & \(9.5\mathrm{e}{-}7\)\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+\(q\)가 고정인데 \(r_1\)만 키우면 \(\prep^{(1)}\)이 4자릿수 붕괴하고 Real/\(\Ex[\Ntop]\)도 함께
+붕괴한다(Scan B는 \(r_1\) 고정·\(q\) 변경에서 동일 결론). 두 scan 모두에서
+\(\beta\approx0.8\)은 거의 상수이고, model \(\Ex[\Ntop]\)은 Real과 무관하게 움직인다.
+\[
+  \boxed{\ \text{gap/붕괴는 } r_1\text{(=bottom projection 좌표곱 } \prep^{(1)}\text{) 지배;}\
+  \text{empirical } \Ex[\Ntop]\text{만이 Real을 결정}\ }
+\]
+같은 Scan A/B를 \texttt{tiny}(작은 \(\Rone\))와 \texttt{h8w16}(큰 \(\Rone\))에서도 반복했고 결론은 동일하다:
+세 config 모두 \(\beta\in[0.6,1.0]\)이 거의 상수, \(\prep^{(1)}\)이 \(r_1\)과 함께 자릿수 붕괴, thin이 Real을
+\(\le0.034\)(tiny 포화구간)~\(\le0.018\)로 추종. 즉 \(q\)/\(r_1\) 분리·\(\Rone\) 변화에 대해 thin과 \(\beta\approx0.8\)
+상수성이 robust하다(원자료 \texttt{scan\{A,B\}\_\{tiny,h8w16\}.csv}, 표 \texttt{scan\_summary.md}).
+
+\section{Top-stage 진단: \texorpdfstring{$\Xtop$}{Xtop}의 binomial mismatch}
+\label{sec:xtop}
+
+target child의 top multiplicity \(\Xtop\)을 추적(\texttt{tracked\_top\_child})하여 모델
+binomial 예측 \(\Rtwo\cdot p_{\mathrm{top,single}}\)과 비교했다.
+
+\begin{center}\small
+\begin{tabular}{llrrr}
+\toprule
+config & \(q\) & emp \(\Ex[\Xtop]\) & Bin-model & 비율\\
+\midrule
+baseline & 10 & \(3.3\mathrm{e}{-}4\) & 0.045 & 138\\
+baseline & 18 & \(5.2\mathrm{e}{-}4\) & 0.702 & 1361\\
+h8w16    & 20 & \(1.1\mathrm{e}{-}4\) & 0.844 & 7718\\
+tiny     & 16 & \(1.1\mathrm{e}{-}1\) & 0.850 & 8\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+모델이 \(\Xtop\)을 \(138\sim9610\times\) 과대추정한다(\(\Rone\)이 큰 h8w16에서 최대).
+``survivor\&zero-pair'' 비율이 전 점에서 0이므로 \(\Xtop\)의 \emph{구조}(rep-pair 기반 binomial)는
+타당하고 모수만 틀렸다. 무조건부 두 측정도 일치하므로 조건부/무조건부 혼동이 \emph{아니다}.
+
+\paragraph{stage별 분해 (어느 인자가 틀렸나).}
+\(\Xtop\)을 \emph{candidate}(\(=\Rtwo\)) \(\to\) \emph{list-included}(두 rep-pair 원소가 모두 \(S_{\mathrm{top}}\)에
+포함) \(\to\) \emph{admissible}(residual \(\|\cdot\|_\infty\le\ell\)) \(\to\) \emph{dedup}(\(=\Xtop\), 최종)으로
+직접 측정했다(\(S_{\mathrm{top}}\) 스냅샷, repeat=2000).
+
+\begin{center}\small
+\begin{tabular}{llrrrcrr}
+\toprule
+config & \(q\) & \(\Rtwo\) & list-incl & model & \(\frac{\text{list}}{\text{model}}\) & admiss & dedup\\
+\midrule
+baseline & 10 & 20 & 3.005 & 3.000 & \textbf{1.00} & 4.1e-4 & 3.3e-4\\
+baseline & 34 & 20 & 3.005 & 3.000 & \textbf{1.00} & 4.3e-3 & 3.9e-3\\
+h8w16    & 20 & 20 & 2.992 & 3.000 & \textbf{1.00} & 1.1e-4 & 1.1e-4\\
+tiny     & 16 &  6 & 2.988 & 2.998 & \textbf{1.00} & 1.1e-1 & 1.1e-1\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+\textbf{교정(중요).} 33점 전부에서 \(\text{list-included}\approx\text{model}\) (비율 \(1.00\)) \(\Rightarrow\)
+\textbf{\texttt{top\_pair\_inclusion}(list-inclusion, random-subset 가정)은 정확하다.} 과대(\(138\sim9610\times\))는
+전적으로 \emph{list-included}(\(\approx3\)) \(\to\) \emph{admissible}(\(\sim10^{-4}\)) 붕괴에서 나오며, 이는 모델의
+\emph{residual admissibility} 인자 \(p_{\mathrm{adm}}^{(2)}p_{\mathrm{hash}}^{(2)}\)의 과대추정이다. 또한
+\(\text{admiss}\approx\text{dedup}\)이므로 LSH hash는 병목이 아니다(admissible이면 거의 통과). admissibility는
+\(r_1\)개 좌표의 곱이라 \(r_1\)과 함께 붕괴하며(tiny는 \(r_1\)이 작아 model/dedup이 \(1\text{--}14\times\)뿐), 이는
+\(\prep^{(1)}\)의 \(r_1\)-붕괴(\S\ref{sec:scan})와 같은 메커니즘이다. \emph{(앞선 ``원인=top\_pair\_inclusion'' 서술을
+이 stage 측정으로 교정함.)}
+
+\paragraph{child-type 비교 (target vs 무작위 child).}
+target witness child와 무작위 weight-\(w_1\) child의 \(\Xtop\)을 같은 run에서 추적 비교했다.
+
+\begin{center}\small
+\begin{tabular}{llrrrr}
+\toprule
+config & \(q\) & tgt \(\Xtop\) & rand \(\Xtop\) & tgt/rand & model/tgt\\
+\midrule
+tiny     & 16 & 1.13e-1 & 1.17e-1 & \textbf{1.0} & 8\\
+tiny     & 28 & 3.88e-1 & 3.90e-1 & \textbf{1.0} & 6\\
+baseline & 34 & 3.86e-3 & 3.94e-3 & \textbf{1.0} & 466\\
+h8w16    & 28 & 5.78e-4 & 5.00e-4 & 1.2 & 2435\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+\textbf{target child \(\approx\) 무작위 child} (\(\text{tgt/rand}\approx1\); 통계가 좋은 tiny에서 11점 모두 정확히
+\(1.0\)). 즉 target witness의 top-survival 분포가 평균 child와 사실상 같으므로 모델 과대는 조건부/무조건부 혼동이
+아니다. (과대 인자의 정체는 위 stage 분해가 보이듯 \texttt{top\_pair\_inclusion}이 아니라 residual
+admissibility이며, 배율 \(\text{model/tgt}\)는 \(r_1\)과 함께 \(1\text{--}14\times\)(tiny)에서
+\(138\text{--}9610\times\)(큰 \(\Rone\))로 폭증한다.)
+
+\section{대표 파라미터 표}
+\label{sec:rep}
+
+GOAL이 지정한 6개 레짐의 대표점을 \(\mathtt{repeat}=5000\)으로 재실행(Wilson 95\%).
+
+\begin{center}\footnotesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llrrrrrrr}
+\toprule
+레짐 & cfg & \(q\) & \(r_1\) & \(\Ex[\Ntop]\) & \(\beta\) & Real & Comp\(-\)Real & thin\(-\)Real\\
+\midrule
+큰 undershoot & base & 10 & 14 & 0.148 & 0.736 & 0.103 & \(-0.100\) & \(+0.000\)\\
+              & base & 12 & 12 & 0.387 & 0.817 & 0.269 & \(-0.241\) & \(+0.002\)\\
+전이구간       & base & 16 &  9 & 1.881 & 0.807 & 0.769 & \(-0.289\) & \(+0.012\)\\
+              & base & 20 &  8 & 1.394 & 0.827 & 0.675 & \(-0.082\) & \(+0.009\)\\
+잘 맞는 구간   & base & 24 &  7 & 1.708 & 0.839 & 0.759 & \(-0.040\) & \(+0.002\)\\
+              & base & 28 &  6 & 3.091 & 0.823 & 0.916 & \(-0.003\) & \(+0.005\)\\
+포화구간       & base & 34 &  5 & 5.257 & 0.870 & 0.985 & \(+0.004\) & \(+0.004\)\\
+              & base & 50 &  4 & 5.655 & 0.868 & 0.992 & \(+0.002\) & \(+0.001\)\\
+작은 \(\Rone\) & tiny & 16 &  5 & 1.114 & 0.716 & 0.538 & \(-0.051\) & \(+0.012\)\\
+              & tiny & 18 &  4 & 1.812 & 0.722 & 0.722 & \(+0.046\) & \(+0.008\)\\
+              & tiny & 24 &  3 & 2.048 & 0.743 & 0.770 & \(+0.058\) & \(+0.012\)\\
+큰 \(\Rone\)  & h8w16& 10 & 15 & 0.226 & 0.741 & 0.152 & \(-0.149\) & \(+0.001\)\\
+              & h8w16& 16 & 11 & 0.754 & 0.846 & 0.472 & \(-0.280\) & \(-0.001\)\\
+              & h8w16& 24 &  8 & 2.445 & 0.863 & 0.868 & \(-0.043\) & \(+0.010\)\\
+\bottomrule
+\end{tabular}}
+\end{center}
+
+\noindent
+같은 표를 \emph{개선 폭}으로 시각화한다: 대표점별 \(|\text{Compressed}-\text{Real}|\)(빨강)과
+\(|\text{thin}-\text{Real}|\)(파랑)을 나란히. thin의 막대는 거의 보이지 않는다.
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.95\textwidth, height=6.0cm,
+  ybar, bar width=4pt, ymin=0, ymax=0.32,
+  ylabel={\(|\text{pred}-\text{Real}|\)},
+  symbolic x coords={b10,b12,b16,b20,b24,b28,b34,b50,t16,t18,t24,h10,h16,h24},
+  xtick=data, x tick label style={font=\scriptsize, rotate=45, anchor=east},
+  ytick distance=0.05, tick label style={font=\footnotesize}, label style={font=\small},
+  legend pos=north east, legend style={font=\small}, grid=both, grid style={black!8},
+  enlarge x limits=0.04,
+]
+\addplot[red!75, fill=red!55] coordinates {
+ (b10,0.100)(b12,0.241)(b16,0.289)(b20,0.082)(b24,0.040)(b28,0.003)(b34,0.004)(b50,0.002)(t16,0.051)(t18,0.046)(t24,0.058)(h10,0.149)(h16,0.280)(h24,0.043)};
+\addlegendentry{Compressed}
+\addplot[blue!75, fill=blue!55] coordinates {
+ (b10,0.000)(b12,0.002)(b16,0.012)(b20,0.009)(b24,0.002)(b28,0.005)(b34,0.004)(b50,0.001)(t16,0.012)(t18,0.008)(t24,0.012)(h10,0.001)(h16,0.001)(h24,0.010)};
+\addlegendentry{thin}
+\end{axis}
+\end{tikzpicture}
+\\[-2pt]
+{\small 그림: 대표점(b=baseline, t=tiny, h=h8w16)별 절대오차. Compressed(빨강)는 비포화/큰-\(\Rone\)
+에서 \(0.1\sim0.29\)까지 치솟지만 thin(파랑)은 전부 \(\le0.012\)에 머문다.}
+\end{center}
+
+\noindent
+모든 레짐에서 thin이 가장 안정적이다(\(|\text{thin}-\text{Real}|\le0.012\), repeat=5000). Compressed는
+레짐에 따라 부호가 바뀐다: 큰 \(\Rone\)/작은 \(q\)에서 undershoot, 작은 \(\Rone\)(tiny)에서
+overshoot, baseline 중간 \(q\)에서 우연한 일치(오류상쇄).
+
+\section{9개 config 종합 검증}
+\label{sec:nine}
+
+파라미터 범위를 넓혀 \(d\in\{24,30,36\}\), \(h\in\{8,10,12\}\), \(m\in\{25,30,40\}\), \(w_1\in\{4,6\}\),
+\(w_2\in\{2,3,4\}\) (\(\Rone\): \(70\)–\(64680\))의 9개 config에 대해 q-scan 전체(99점)에서 thin을 검증했다.
+
+\begin{center}\footnotesize
+\begin{tabular}{lrrcccc}
+\toprule
+config & \(\Rone\) & \#q & \(\beta\) 범위 & \(\overline{|\text{thin}-\text{Real}|}\) & \(\max|\text{thin}-\text{Real}|\) & \(\max|\text{comp}-\text{Real}|\)\\
+\midrule
+baseline & 10080 & 11 & 0.71--0.87 & 0.006 & 0.018 & 0.285\\
+tiny     &    70 & 11 & 0.62--0.81 & 0.009 & 0.013 & 0.219\\
+h8w16    & 64680 & 11 & 0.75--0.90 & 0.004 & 0.008 & 0.360\\
+d24      &  7056 & 11 & 0.73--0.86 & 0.004 & 0.014 & 0.357\\
+d36      & 13104 & 11 & 0.75--0.87 & 0.005 & 0.012 & 0.294\\
+h12      &   924 & 11 & 0.65--0.87 & 0.006 & 0.013 & 0.300\\
+m25      & 10080 & 11 & 0.78--0.89 & 0.004 & 0.012 & 0.272\\
+m40      & 10080 & 11 & 0.70--0.88 & 0.004 & 0.014 & 0.283\\
+w2hi     & 10080 & 11 & 0.76--0.90 & 0.003 & 0.007 & 0.301\\
+\midrule
+\textbf{전체(99점)} & & 99 & 0.62--0.90 & \textbf{0.005} & \textbf{0.018} & 0.360\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+9개 config 전부에서 \(|\text{thin}-\text{Real}|\) 평균 \(\le0.009\)(전체 99점 평균 \(0.005\), 최대 \(0.018\)),
+\(\beta\in[0.62,0.90]\), \(\Ntop\)의 var/mean\(\in[0.88,1.14]\)(Poisson). 반면 Compressed는 최대 \(0.36\)
+빗나간다. \(\Rone\)을 \(70\)에서 \(64680\)까지(\(\sim900\times\)) 바꿔도 thin의 정확도가 유지된다.
+
+\section{Estimator 후보식과 calibration}
+\label{sec:estimator}
+
+\begin{summarybox}
+\noindent
+\textbf{후보식.}
+\[
+  \Psuc \approx 1-\exp\!\bigl(-\,K\cdot\alpha\cdot\tau\cdot\beta\bigr)
+  \quad\text{with}\quad K\cdot\alpha\cdot\tau=\Ex[\Ntop],\ \ \beta\approx0.8.
+\]
+\end{summarybox}
+
+\noindent\textbf{검증된 항(실험적, repeat=2000).}
+\begin{itemize}\setlength\itemsep{1pt}
+  \item 형태 \(1-e^{-\beta\Ex[\Ntop]}\)이 Real을 \(\le0.018\)로 재현(33점 + Scan A/B).
+  \item \(\Ntop\approx\)Poisson(\S\ref{sec:ntop}).
+  \item per-class \(\beta\approx0.71\sim0.90\), \(q\)에 완만히 증가·\(r_1\)에 둔감(\S\ref{sec:beta},\,\S\ref{sec:scan}).
+\end{itemize}
+
+\noindent\textbf{Calibration 필요한 항.}
+\begin{itemize}\setlength\itemsep{1pt}
+  \item \(\Ex[\Ntop]=K\,q_{2,\mathrm{eff}}\,\rho_{\mathrm{eff}}\): \(q_{2,\mathrm{eff}}\)는 model \(q_2\)를
+        \emph{residual admissibility} \(p_{\mathrm{adm}}^{(2)}\) 보정으로 낮춰야 하고(\S\ref{sec:xtop}; list-inclusion
+        \texttt{top\_pair\_inclusion}은 이미 정확), \(\rho\)(within-class 상관)는 \(s_1-s_2=s\) 저무게 구조에서 근사 유도 필요.
+  \item \(\beta\): 우선 상수 \(0.85\)(비포화 \(\pm0.02\)), 추후 bottom admissibility/LSH로 closed-form.
+\end{itemize}
+
+\noindent\textbf{보안 방향성.} thinned는 Real을 거의 unbiased로 추정($\Rightarrow$ raw Compressed나
+top-existence보다 bit-security 추정이 정확). 다만 미세하게 Real 위(+)인 점이 다수이므로 보수적
+사용 시 CI 하단 또는 \(\beta\) 하한을 쓴다.
+
+\section{결론}
+
+Real--이론 gap은 \emph{단계가 분리되어} 설명된다:
+(i) top intensity \(\Ex[\Ntop]\)을 모델이 \(60\sim6000\times\) 과대추정하고,
+(ii) bottom local factor \(\prep^{(1)}\)을 같은 배율로 과소추정하며,
+(iii) 이 둘이 곱에서 우연히 상쇄되어 Compressed가 일부 레짐에서만 맞는다.
+올바른 식은 empirical top intensity와 per-class \(\beta\approx0.8\)을 쓰는
+\(1-e^{-\beta\Ex[\Ntop]}\)이며, \(\Ntop\approx\)Poisson과 bottom 누적(\(1-(1-\beta)^n\))이
+이를 뒷받침한다.
+
+\medskip
+\noindent\emph{재현.} 계측 \texttt{experiments/exec/meet\_lwe\_matrix\_goal.cpp},
+드라이버 \texttt{experiments/goal/\{run\_goal\_decomp,run\_goal\_scan\}.py},
+분석 \texttt{analyze\_goal.py,\ ablation.py,\ make\_table6.py,\ table9\_representative.py},
+원자료 \texttt{experiments/results/goal/\{dist,pern,scanA,scanB\}\_*.csv},
+종합 \texttt{experiments/goal/REPORT.md}.
+
+\paragraph{추후 갱신 예정.}
+\begin{itemize}\setlength\itemsep{1pt}
+  \item 대표 14점의 \(\mathtt{repeat}=5000\) 재실행 결과(더 tight한 CI)로 \S\ref{sec:beta},\,\S\ref{sec:rep} 갱신.
+  \item GOAL 잔여 refinement: eligibility \(\alpha=\Pr[C_j]\)/\(\tau=\Pr[T_j|C_j]\) 단독 분리,
+        \(\Xtop\) child-type 3종 및 candidate\(\to\)list\(\to\)admissible\(\to\)hash\(\to\)dedup 단계별 분해.
+\end{itemize}
+
+\end{document}

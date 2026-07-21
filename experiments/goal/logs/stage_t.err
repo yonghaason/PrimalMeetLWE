@@ -1,0 +1,12 @@
+[tiny] q=10 R2=6 listincl=2.98761 model_listincl=2.9975 admiss=0.0535781 dedup=0.0535781
+[tiny] q=12 R2=6 listincl=2.98761 model_listincl=2.9975 admiss=0.0875625 dedup=0.0875625
+[tiny] q=14 R2=6 listincl=2.98761 model_listincl=2.9975 admiss=0.08975 dedup=0.08975
+[tiny] q=16 R2=6 listincl=2.98761 model_listincl=2.9975 admiss=0.112828 dedup=0.112828
+[tiny] q=18 R2=6 listincl=2.98761 model_listincl=2.9975 admiss=0.177016 dedup=0.171906
+[tiny] q=20 R2=6 listincl=2.98761 model_listincl=2.9975 admiss=0.311906 dedup=0.303109
+[tiny] q=24 R2=6 listincl=2.98761 model_listincl=2.9975 admiss=0.194141 dedup=0.180891
+[tiny] q=28 R2=6 listincl=2.98761 model_listincl=2.9975 admiss=0.399656 dedup=0.387969
+[tiny] q=34 R2=6 listincl=2.98761 model_listincl=2.9975 admiss=0.282281 dedup=0.272844
+[tiny] q=42 R2=6 listincl=2.98761 model_listincl=2.9975 admiss=0.192 dedup=0.186375
+[tiny] q=50 R2=6 listincl=2.98761 model_listincl=2.9975 admiss=0.676813 dedup=0.658188
+[tiny] DONE -> /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/stage_tiny.csv

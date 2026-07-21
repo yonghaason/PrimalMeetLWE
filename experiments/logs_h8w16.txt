@@ -1,0 +1,12 @@
+[h8w16] q=10 r1=15 comp=0.00320686 many=0.000899326 real=0.145 Ntop=0.185
+[h8w16] q=12 r1=13 comp=0.0408809 many=0.00865433 real=0.42 Ntop=0.66
+[h8w16] q=14 r1=12 comp=0.0943771 many=0.027566 real=0.395 Ntop=0.595
+[h8w16] q=16 r1=11 comp=0.193389 many=0.0643132 real=0.56 Ntop=0.865
+[h8w16] q=18 r1=10 comp=0.409583 many=0.212374 real=0.555 Ntop=0.94
+[h8w16] q=20 r1=9 comp=0.694107 many=0.47011 real=0.845 Ntop=1.955
+[h8w16] q=24 r1=8 comp=0.826149 many=0.711006 real=0.875 Ntop=2.44
+[h8w16] q=28 r1=7 comp=0.958688 many=0.898392 real=0.965 Ntop=4.255
+[h8w16] q=34 r1=6 comp=0.994733 many=0.976551 real=0.99 Ntop=6.82
+[h8w16] q=42 r1=6 comp=0.792219 many=0.741731 real=0.8 Ntop=1.98
+[h8w16] q=50 r1=5 comp=0.989588 many=0.977176 real=0.99 Ntop=5.03
+[h8w16] DONE -> /home/yongha/PrimalMeetLWE/experiments/results/sweep_h8w16.csv

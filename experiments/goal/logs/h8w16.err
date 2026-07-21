@@ -1,0 +1,12 @@
+[h8w16] q=10 r1=15 real=0.157 comp=0.00310423 mean=0.2325 var/mean=1.05567 covsum=0.0129437
+[h8w16] q=12 r1=13 real=0.4005 comp=0.040618 mean=0.6255 var/mean=1.04436 covsum=0.0277498
+[h8w16] q=14 r1=12 real=0.3935 comp=0.0933624 mean=0.5835 var/mean=1.00433 covsum=0.00252775
+[h8w16] q=16 r1=11 real=0.471 comp=0.1917 mean=0.7645 var/mean=0.988934 covsum=-0.00846025
+[h8w16] q=18 r1=10 real=0.6105 comp=0.406518 mean=1.1295 var/mean=1.05332 covsum=0.0602298
+[h8w16] q=20 r1=9 real=0.828 comp=0.693283 mean=2.1385 var/mean=1.06071 covsum=0.129818
+[h8w16] q=24 r1=8 real=0.8735 comp=0.825456 mean=2.4625 var/mean=1.06258 covsum=0.154094
+[h8w16] q=28 r1=7 real=0.964 comp=0.958465 mean=4.0735 var/mean=1.05415 covsum=0.220598
+[h8w16] q=34 r1=6 real=0.9955 comp=0.99475 mean=6.5955 var/mean=1.12514 covsum=0.82538
+[h8w16] q=42 r1=6 real=0.821 comp=0.79233 mean=1.909 var/mean=1.02709 covsum=0.051719
+[h8w16] q=50 r1=5 real=0.993 comp=0.989568 mean=5.3255 var/mean=1.09427 covsum=0.50205
+[h8w16] DONE -> /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/dist_h8w16.csv , /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/pern_h8w16.csv

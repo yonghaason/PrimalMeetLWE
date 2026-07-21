@@ -1,0 +1,12 @@
+q=10 r1=15 rho_box=0.362 cf=0.355 | rho=0.060 Pr[rec]=0.040 rho_rec=0.166 rec/Pr[rec]=4.12
+q=12 r1=13 rho_box=0.410 cf=0.407 | rho=0.118 Pr[rec]=0.118 rho_rec=0.287 rec/Pr[rec]=2.43
+q=14 r1=12 rho_box=0.449 cf=0.437 | rho=0.149 Pr[rec]=0.226 rho_rec=0.332 rec/Pr[rec]=1.47
+q=16 r1=11 rho_box=0.515 cf=0.468 | rho=0.185 Pr[rec]=0.352 rho_rec=0.360 rec/Pr[rec]=1.02
+q=18 r1=10 rho_box=0.501 cf=0.501 | rho=0.229 Pr[rec]=0.474 rho_rec=0.458 rec/Pr[rec]=0.96
+q=20 r1=9 rho_box=0.539 cf=0.537 | rho=0.254 Pr[rec]=0.578 rho_rec=0.472 rec/Pr[rec]=0.82
+q=24 r1=8 rho_box=0.591 cf=0.577 | rho=0.315 Pr[rec]=0.705 rho_rec=0.533 rec/Pr[rec]=0.76
+q=28 r1=7 rho_box=0.620 cf=0.618 | rho=0.365 Pr[rec]=0.768 rho_rec=0.589 rec/Pr[rec]=0.77
+q=34 r1=6 rho_box=0.650 cf=0.662 | rho=0.413 Pr[rec]=0.827 rho_rec=0.635 rec/Pr[rec]=0.77
+q=42 r1=6 rho_box=0.640 cf=0.662 | rho=0.417 Pr[rec]=0.849 rho_rec=0.651 rec/Pr[rec]=0.77
+q=50 r1=5 rho_box=0.721 cf=0.710 | rho=0.457 Pr[rec]=0.880 rho_rec=0.635 rec/Pr[rec]=0.72
+DONE -> box_h8w16.csv

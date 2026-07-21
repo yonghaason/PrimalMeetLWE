@@ -1,0 +1,12 @@
+[baseline] q=10 tgtX=0.000328125 randX=0.00034375 modelX=0.045182 tgtsurv=0.0003125 randsurv=0.00028125
+[baseline] q=12 tgtX=0.00059375 randX=0.0005 modelX=0.129629 tgtsurv=0.000484375 randsurv=0.00040625
+[baseline] q=14 tgtX=0.00078125 randX=0.00034375 modelX=0.278249 tgtsurv=0.00046875 randsurv=0.0003125
+[baseline] q=16 tgtX=0.00167187 randX=0.00203125 modelX=0.498607 tgtsurv=0.00115625 randsurv=0.0011875
+[baseline] q=18 tgtX=0.000515625 randX=0.00078125 modelX=0.701847 tgtsurv=0.00034375 randsurv=0.0004375
+[baseline] q=20 tgtX=0.00107813 randX=0.001375 modelX=0.930095 tgtsurv=0.000609375 randsurv=0.00078125
+[baseline] q=24 tgtX=0.00134375 randX=0.00103125 modelX=1.26723 tgtsurv=0.000671875 randsurv=0.00065625
+[baseline] q=28 tgtX=0.00220312 randX=0.0023125 modelX=1.55362 tgtsurv=0.00110937 randsurv=0.0010625
+[baseline] q=34 tgtX=0.00385937 randX=0.0039375 modelX=1.79879 tgtsurv=0.00157813 randsurv=0.0016875
+[baseline] q=42 tgtX=0.00167187 randX=0.001375 modelX=1.91618 tgtsurv=0.00065625 randsurv=0.0005625
+[baseline] q=50 tgtX=0.00410938 randX=0.00346875 modelX=2.1398 tgtsurv=0.00175 randsurv=0.0013125
+[baseline] DONE -> /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/childtype_baseline.csv

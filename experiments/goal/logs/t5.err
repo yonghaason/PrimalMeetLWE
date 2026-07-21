@@ -1,0 +1,4 @@
+[tiny] q=16 r1=5 real=0.5376 comp=0.487078 mean=1.114 var/mean=1.08995 covsum=0.100204
+[tiny] q=18 r1=4 real=0.722 comp=0.768401 mean=1.812 var/mean=1.05467 covsum=0.099056
+[tiny] q=24 r1=3 real=0.7702 comp=0.828471 mean=2.0482 var/mean=1.03636 covsum=0.0744768
+[tiny] DONE -> /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/dist5_tiny.csv , /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/pern5_tiny.csv

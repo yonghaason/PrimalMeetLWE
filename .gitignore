@@ -13,3 +13,16 @@
 __pycache__/
 .vscode/
 build/
+
+# --- home-directory artifacts -------------------------------------------------
+# $HOME is set to this repository, so every tool that writes to ~/... lands here.
+# None of these belong to the project (~4.65 GB of the 4.7 GB tree).
+.vscode-server/
+.texlive2026/
+.dotnet/
+.cache/
+.config/
+.claude/
+.claude.json
+.bash_history
+.wget-hsts

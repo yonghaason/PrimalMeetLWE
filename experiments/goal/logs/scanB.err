@@ -1,0 +1,10 @@
+[B/baseline] q=10 r1ov=9 FAIL
+[B/baseline] q=12 r1ov=9 r1act=9 real=1 comp=0.83973 E[N]=14.565 beta=0.9998
+[B/baseline] q=14 r1ov=9 r1act=9 real=0.976 comp=0.743235 E[N]=4.9795 beta=0.791
+[B/baseline] q=16 r1ov=9 r1act=9 real=0.7645 comp=0.479722 E[N]=1.871 beta=0.8163
+[B/baseline] q=18 r1ov=9 r1act=9 real=0.462 comp=0.314527 E[N]=0.7625 beta=0.8343
+[B/baseline] q=20 r1ov=9 r1act=9 real=0.2565 comp=0.168215 E[N]=0.3535 beta=0.8385
+[B/baseline] q=24 r1ov=9 r1act=9 real=0.07 comp=0.0466879 E[N]=0.0835 beta=0.8758
+[B/baseline] q=28 r1ov=9 r1act=9 real=0.014 comp=0.01426 E[N]=0.016 beta=0.9005
+[B/baseline] q=34 r1ov=9 r1act=9 real=0.004 comp=0.00283557 E[N]=0.005 beta=0.8782
+[B/baseline] DONE -> /home/yongha/PrimalMeetLWE/experiments/goal/../results/goal/scanB_baseline.csv
